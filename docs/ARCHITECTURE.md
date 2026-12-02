@@ -64,14 +64,16 @@ app/  ──▶  views/  ──▶  components/  ──▶  lib/  ──▶  con
 | 路由 | 实现 |
 |---|---|
 | 中文（根路径） | `app/(zh)/**`，路由组不产生 URL 段 |
-| `/en/**`、`/zh-TW/**` | `app/[lang]/**`，`generateStaticParams` 只返回这两种语言 |
-| 文章区外壳 | `app/(zh)/(docs)/**` 与 `app/[lang]/(docs)/**` 各一个 `layout.tsx` |
+| `/en/**`、`/zh-TW/**` | `app/en/**`、`app/zh-TW/**` 两个静态分支 |
+| 文章区外壳 | `app/(zh)/(docs)/**`、`app/en/(docs)/**`、`app/zh-TW/(docs)/**` 各一个 `layout.tsx` |
 | 19 条文章路径 | `app/**/[...slug]/page.tsx` + `generateStaticParams` + `dynamicParams = false` |
 | `/sitemap.xml`、`/robots.txt` | 约定文件，静态导出下必须声明 `force-static` |
 
 **文章索引、各分类页与每篇文章同属 `(docs)` 路由组**，共用 `components/DocsShell.tsx` 提供的左栏。组不产生路径段，所以这些 URL 一个都没变；关于与项目留在组外 —— 它们不是这本手册的章节。组内优先级与分组前一致：`articles` 是静态段，压过 `[...slug]`；`category/[name]` 是具名动态段，也压过 catch-all。
 
-**中文留根路径是为了 URL 不迁移。** 静态导出做不了重定向，一旦给中文加前缀就没有退路。代价是路由分成两支，而 `<html>` 只能由 root layout 渲染，所以 `(zh)/layout.tsx` 与 `[lang]/layout.tsx` 各是一个 root layout：`<html>/<body>` 在 `components/RootShell.tsx`。
+**中文留根路径是为了 URL 不迁移。** 静态导出做不了重定向，一旦给中文加前缀就没有退路。代价是路由分成三支，而 `<html>` 只能由 root layout 渲染，所以 `(zh)/layout.tsx`、`app/en/layout.tsx`、`app/zh-TW/layout.tsx` 各是一个 root layout：`<html>/<body>` 在 `components/RootShell.tsx`。
+
+**带前缀语言用静态目录而不是 `[lang]` 动态段。** 根路径的 `(zh)/[...slug]` 与 `[lang]/[...slug]` 会同时匹配 `/ai/...` 这类中文文章路径；开发模式下 `[lang]` 抢先命中，又因 `output: export` 要求这些路径出现在 `generateStaticParams` 里而报 500。把 `en`、`zh-TW` 改成静态目录后，中文 catch-all 不再有竞争者。新增语言因此需要复制一份路由目录，而不只是加字典。
 
 站点外壳（全局样式、预绘制脚本、页头、页脚、`<main>`）单独收在 `components/SiteChrome.tsx`：`out/404.html` 由 `app/not-found.tsx` 生成，而它落在两个 root layout 之外，不单拆一份就拿不到 `<html>` 和全局样式。代价是 404 页的 `<html lang>` 为空 —— `<html>` 只能由 root layout 渲染，这是两个 root layout 架构的固有约束。
 

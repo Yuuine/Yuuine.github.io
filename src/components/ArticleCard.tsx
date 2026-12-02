@@ -8,10 +8,12 @@ export default function ArticleCard({
   article,
   locale,
   minutesLabel,
+  categoryLabels,
 }: {
   article: ArticleMeta;
   locale: Locale;
   minutesLabel: string;
+  categoryLabels: Record<string, string>;
 }) {
   return (
     <li>
@@ -19,7 +21,7 @@ export default function ArticleCard({
         <div className="card__meta">
           <time dateTime={article.date}>{formatDate(article.date)}</time>
           <span className="card__dot" />
-          <span>{article.categories.join(' / ')}</span>
+          <span>{article.categories.map((c) => categoryLabels[c] ?? c).join(' / ')}</span>
         </div>
         <h3 className="card__title">{article.title}</h3>
         <p className="card__desc">{article.description}</p>

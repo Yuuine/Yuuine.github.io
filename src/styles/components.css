@@ -113,6 +113,8 @@
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  /* 操作区不参与收缩：窄屏时挤的是可横向滚动的导航，不能让语言按钮折成两行 */
+  flex: none;
 }
 
 /* 图标按钮：页头 GitHub 链接与明暗切换共用 */
@@ -165,6 +167,7 @@ html.is-dark-mode .icon-btn__moon {
   font-size: var(--fs-1);
   color: var(--c-muted);
   cursor: pointer;
+  white-space: nowrap;
   /* 去掉 summary 默认的三角标记（Firefox 用 list-style，WebKit 用私有伪元素） */
   list-style: none;
   transition: color var(--dur-fast) var(--ease-out),
@@ -245,7 +248,7 @@ html.is-dark-mode .icon-btn__moon {
   }
 
   .nav__link {
-    padding: 0.4rem 0.5rem;
+    padding: 0.4rem 0.35rem;
     font-size: var(--fs-1);
     white-space: nowrap;
   }
@@ -370,8 +373,10 @@ html.is-dark-mode .icon-btn__moon {
 
 .article__title {
   margin-top: var(--sp-3);
-  font-size: var(--fs-7);
-  line-height: 1.1;
+  /* 正文列只有 46rem，展示级的 --fs-7 会把长标题挤成两行；
+     这里单独收一档，桌面封顶 44px */
+  font-size: clamp(1.9rem, 2.2vw + 1rem, 2.75rem);
+  line-height: 1.2;
 }
 
 .article__desc {

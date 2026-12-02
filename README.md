@@ -31,7 +31,7 @@ npm run lint      # 代码检查
 
 ### 文章
 
-在 `src/content/articles/` 下新建一个 `.md` 文件，开头写 front-matter：
+在 `src/content/articles/` 下按主题放进子目录（如 `ai/mcp/`、`java/juc/`、`sql/mysql/`），新建一个 `.md` 文件，开头写 front-matter：
 
 ```yaml
 ---
@@ -52,6 +52,7 @@ math: false
 |---|---|---|
 | `title` | ✅ | 文章标题 |
 | `date` | ✅ | 按**东八区**解析，写 `2026-09-30 14:30:00` 就行 |
+| `updated` | — | 最后更新日期，写 `2026-10-03` 即可；不写就沿用 `date`。文章页底部与 sitemap 用它 |
 | `description` | ✅ | 摘要，用于列表卡片 + 社交分享 |
 | `categories` | ✅ | 数组，**统一小写** |
 | `tags` | ✅ | 数组，**统一小写** |
@@ -60,7 +61,7 @@ math: false
 
 **两个容易踩的点：**
 
-1. **URL 由 `permalink` 决定，不是文件名。** 文件叫什么都不影响线上地址。改名随便，改 `permalink` 会让旧链接失效。
+1. **URL 由 `permalink` 决定，不是文件名。** 文件叫什么都不影响线上地址。改名随便，改 `permalink` 会让旧链接失效。子目录只用于组织文件，加载时会递归读取，既不参与 URL 也不参与分类。
 2. **`categories` 和 `tags` 一定要小写。** 大小写不一致会导致分类筛选对不上（旧站就吃过这个亏：菜单指向 `/categories/sql`，实际目录是 `SQL`，线上 404）。
 
 写完跑一次 `npm run build`，如果 front-matter 写错了（比如漏了 `title`），构建会直接失败并告诉你哪一篇有问题。
@@ -95,7 +96,7 @@ math: false
 | 要做什么 | 改哪里 |
 |---|---|
 | 改导航、页脚、页面标题这些文案 | `src/lib/dictionaries/` 下的三份文件，漏改一份构建会直接失败 |
-| 加一种语言 | `src/lib/i18n.ts` 的 `LOCALES` 加一项，再新建一份字典 —— 路由不用动 |
+| 加一种语言 | `src/lib/i18n.ts` 的 `LOCALES` 加一项、新建一份字典，再复制 `src/app/en/` 为新语言的静态路由目录（`LOCALES` 只影响切换器与 sitemap） |
 | 文章正文 | 目前只有中文。非中文的文章页会显示一行提示，SEO 上 canonical 收敛回中文原文 |
 
 中文刻意留在根路径、不加前缀，这样 19 篇文章的地址和以前完全一致。静态导出做不了重定向，加了前缀就没有退路。

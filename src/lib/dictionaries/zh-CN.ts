@@ -11,6 +11,7 @@ export const zhCN = {
 
   nav: {
     articles: '文章',
+    archive: '归档',
     projects: '项目',
     about: '关于',
   },
@@ -46,6 +47,13 @@ export const zhCN = {
     description: '全部技术笔记：Java 并发、分布式中间件、SQL 与 AI 工程实践。',
   },
 
+  archive: {
+    eyebrow: 'Archive',
+    title: '归档',
+    description: '按发布年份归档的全部文章，方便按时间回看。',
+    count: (n: number) => `${n} 篇`,
+  },
+
   /** 文章区外壳。nav 是左栏的无障碍名，toggle 是收起它那个按钮上的字 */
   docs: {
     nav: '文章导航',
@@ -59,7 +67,10 @@ export const zhCN = {
    */
   categories: {
     ai: 'AI',
+    mcp: 'MCP',
+    rag: 'RAG',
     java: 'Java',
+    juc: '并发编程',
     devops: 'DevOps',
     sql: 'SQL',
     distributed: '分布式',

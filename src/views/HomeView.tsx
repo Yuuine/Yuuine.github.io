@@ -32,6 +32,7 @@ export default async function HomeView({ locale }: { locale: Locale }) {
                 article={a}
                 locale={locale}
                 minutesLabel={dict.common.minutes(a.minutes)}
+                categoryLabels={dict.categories}
               />
             ))}
           </ul>

@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import matter from 'gray-matter';
 import { readingTime } from './markdown';
 
@@ -7,6 +7,14 @@ const CONTENT_DIR = join(process.cwd(), 'src/content/articles');
 
 /** 必填字段。漏掉任何一个都直接让构建失败，而不是生成一个残缺页面 */
 const REQUIRED_FIELDS = ['title', 'date', 'description', 'categories', 'tags', 'permalink'] as const;
+
+/**
+ * 分类的展示次序：从 AI 到基础设施。
+ *
+ * 不按篇数排 —— 现在的分类都在 1～3 篇，按篇数排会让左栏在发一篇新文章后整组跳位。
+ * 新增分类要加进这里，漏掉的排在末尾（按名称）。
+ */
+const CATEGORY_ORDER = ['ai', 'mcp', 'rag', 'java', 'juc', 'sql', 'devops', 'distributed'];
 
 /** permalink 必须形如 /ai/mcp/example/ */
 const PERMALINK_PATTERN = /^\/[^\s]*\/$/;
@@ -102,11 +110,32 @@ function toMeta(data: Record<string, unknown>, body: string): ArticleMeta {
 
 let cache: Article[] | null = null;
 
-/** 读取全部文章（构建期执行，结果进模块级缓存） */
-export async function getAllArticles(): Promise<Article[]> {
-  if (cache) return cache;
+/**
+ * 递归收集内容目录下的 Markdown，返回相对 CONTENT_DIR 的路径（统一用 `/`）。
+ *
+ * 文章按主题放在子目录里（ai/mcp、java/juc…），目录只是文件组织方式，
+ * 既不参与 URL（那是 permalink 的事），也不参与分类（那是 front-matter 的事）。
+ */
+async function collectMarkdown(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const files = await Promise.all(
+    entries.map(async (entry) => {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) return collectMarkdown(full);
+      if (!entry.isFile() || !entry.name.endsWith('.md')) return [];
+      return [relative(CONTENT_DIR, full).split(sep).join('/')];
+    }),
+  );
+  return files.flat();
+}
 
-  const files = (await readdir(CONTENT_DIR)).filter((f) => f.endsWith('.md'));
+/** 读取全部文章。生产构建只读一次；开发模式每次请求重读，改完 Markdown 刷新即可生效 */
+export async function getAllArticles(): Promise<Article[]> {
+  const shouldCache = process.env.NODE_ENV === 'production';
+  if (shouldCache && cache) return cache;
+
+  // 排序让读取顺序与文件系统无关，报错和构建产物都可复现
+  const files = (await collectMarkdown(CONTENT_DIR)).sort();
 
   const articles = await Promise.all(
     files.map(async (fileName) => {
@@ -117,8 +146,9 @@ export async function getAllArticles(): Promise<Article[]> {
     }),
   );
 
-  cache = articles.sort((a, b) => (a.date < b.date ? 1 : -1));
-  return cache;
+  const sorted = articles.sort((a, b) => (a.date < b.date ? 1 : -1));
+  if (shouldCache) cache = sorted;
+  return sorted;
 }
 
 export async function getArticleBySlug(slug: string): Promise<Article | undefined> {
@@ -126,16 +156,22 @@ export async function getArticleBySlug(slug: string): Promise<Article | undefine
   return all.find((a) => a.slug === slug);
 }
 
-/** 按分类聚合，供文章页与分类页使用 */
+/** 按分类聚合，供文章页与分类页使用。次序由 CATEGORY_ORDER 决定 */
 export async function getCategoryCounts(): Promise<{ name: string; count: number }[]> {
   const all = await getAllArticles();
   const counts = new Map<string, number>();
   for (const a of all) {
     for (const c of a.categories) counts.set(c, (counts.get(c) ?? 0) + 1);
   }
+
+  const rank = (name: string) => {
+    const index = CATEGORY_ORDER.indexOf(name);
+    return index === -1 ? CATEGORY_ORDER.length : index;
+  };
+
   return [...counts.entries()]
     .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
 }
 
 /**

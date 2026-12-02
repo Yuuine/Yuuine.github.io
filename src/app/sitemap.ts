@@ -12,6 +12,7 @@ type Entry = MetadataRoute.Sitemap[number];
 const UI_ROUTES: ReadonlyArray<{ path: string; priority: number; changeFrequency: Entry['changeFrequency'] }> = [
   { path: '/', priority: 1, changeFrequency: 'weekly' },
   { path: '/articles/', priority: 0.9, changeFrequency: 'weekly' },
+  { path: '/archive/', priority: 0.8, changeFrequency: 'weekly' },
   { path: '/projects/', priority: 0.7, changeFrequency: 'monthly' },
   { path: '/about/', priority: 0.6, changeFrequency: 'yearly' },
 ];

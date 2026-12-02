@@ -8,6 +8,7 @@ export const zhTW = {
 
   nav: {
     articles: '文章',
+    archive: '歸檔',
     projects: '專案',
     about: '關於',
   },
@@ -43,6 +44,13 @@ export const zhTW = {
     description: '全部技術筆記：Java 並行、分散式中介軟體、SQL 與 AI 工程實踐。',
   },
 
+  archive: {
+    eyebrow: 'Archive',
+    title: '歸檔',
+    description: '依發佈年份歸檔的全部文章，方便按時間回看。',
+    count: (n: number) => `${n} 篇`,
+  },
+
   /** 文章區外殼。nav 是左欄的無障礙名，toggle 是收起它那個按鈕上的字 */
   docs: {
     nav: '文章導覽',
@@ -52,7 +60,10 @@ export const zhTW = {
 
   categories: {
     ai: 'AI',
+    mcp: 'MCP',
+    rag: 'RAG',
     java: 'Java',
+    juc: '並發程式設計',
     devops: 'DevOps',
     sql: 'SQL',
     distributed: '分散式',

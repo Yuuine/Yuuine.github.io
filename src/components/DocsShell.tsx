@@ -27,6 +27,8 @@ export default function DocsShell({
         groups={groups}
         indexHref={localeHref(locale, '/articles/')}
         indexLabel={dict.docs.all}
+        archiveHref={localeHref(locale, '/archive/')}
+        archiveLabel={dict.nav.archive}
         navLabel={dict.docs.nav}
         toggleLabel={dict.docs.toggle}
       />

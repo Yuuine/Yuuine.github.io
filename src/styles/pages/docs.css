@@ -128,6 +128,15 @@
   color: var(--c-1st);
 }
 
+/* 归档页年份后面的篇数，附在标题右侧不另起一行 */
+.doc-section__count {
+  margin-left: var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-normal);
+  color: var(--c-faint);
+}
+
 .doc-list {
   margin: 0;
   padding: 0;

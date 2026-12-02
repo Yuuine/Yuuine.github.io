@@ -45,12 +45,16 @@ export default function DocsNav({
   groups,
   indexHref,
   indexLabel,
+  archiveHref,
+  archiveLabel,
   navLabel,
   toggleLabel,
 }: {
   groups: DocsGroup[];
   indexHref: string;
   indexLabel: string;
+  archiveHref: string;
+  archiveLabel: string;
   navLabel: string;
   toggleLabel: string;
 }) {
@@ -86,6 +90,7 @@ export default function DocsNav({
   }
 
   const indexActive = pathname === normalize(indexHref);
+  const archiveActive = pathname === normalize(archiveHref);
 
   return (
     <nav className="docs-nav" aria-label={navLabel}>
@@ -101,6 +106,14 @@ export default function DocsNav({
           aria-current={indexActive ? 'page' : undefined}
         >
           {indexLabel}
+        </Link>
+
+        <Link
+          className={`docs-nav__index${archiveActive ? ' is-active' : ''}`}
+          href={archiveHref}
+          aria-current={archiveActive ? 'page' : undefined}
+        >
+          {archiveLabel}
         </Link>
 
         {groups.map((group) => {

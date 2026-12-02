@@ -38,8 +38,8 @@ const prepaintScript = `
  * 站点外壳：全局样式、主题脚本、跳转链接、页头、正文、页脚。
  *
  * 与 RootShell 拆开是为了 404 —— out/404.html 由 app/not-found.tsx 生成，
- * 而它落在两个 root layout 之外（root layout 分别在 (zh)/ 和 [lang]/），
- * 既没有 <html> 也拿不到全局样式。外壳收敛到一处，两条路径就不会各长各的。
+ * 而它落在各 root layout 之外（root layout 分别在 (zh)/、app/en/ 与 app/zh-TW/），
+ * 既没有 <html> 也拿不到全局样式。外壳收敛到一处，几条路径就不会各长各的。
  */
 export default function SiteChrome({
   locale,

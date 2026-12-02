@@ -13,6 +13,7 @@ export const en = {
 
   nav: {
     articles: 'Articles',
+    archive: 'Archive',
     projects: 'Projects',
     about: 'About',
   },
@@ -49,6 +50,13 @@ export const en = {
       'Every note I have written: Java concurrency, distributed middleware, SQL, and AI engineering.',
   },
 
+  archive: {
+    eyebrow: 'Archive',
+    title: 'Archive',
+    description: 'Every post, grouped by the year it was published.',
+    count: (n: number) => `${n} ${n === 1 ? 'post' : 'posts'}`,
+  },
+
   /** The articles shell. nav labels the left rail, toggle is the button that folds it away */
   docs: {
     nav: 'Article navigation',
@@ -58,7 +66,10 @@ export const en = {
 
   categories: {
     ai: 'AI',
+    mcp: 'MCP',
+    rag: 'RAG',
     java: 'Java',
+    juc: 'Concurrency',
     devops: 'DevOps',
     sql: 'SQL',
     distributed: 'Distributed',
