@@ -294,6 +294,7 @@ html.is-dark-mode .icon-btn__moon {
 .card__meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--sp-3);
   font-family: var(--font-mono);
   font-size: var(--fs-1);
@@ -441,6 +442,89 @@ html.is-dark-mode .icon-btn__moon {
 
 .article__updated {
   margin-top: var(--sp-5);
+  font-family: var(--font-mono);
+  font-size: var(--fs-1);
+  color: var(--c-faint);
+}
+
+/* ==========================================================================
+   译文状态
+   机翻横幅与列表短标共用一套视觉：机翻用主色，中文回退用弱化色。
+   ========================================================================== */
+
+.translation-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12em 0.45em;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--ls-wide);
+  line-height: 1.4;
+  vertical-align: 0.12em;
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+
+.translation-badge--machine {
+  color: var(--c-1st);
+  border-color: color-mix(in srgb, var(--c-1st) 40%, transparent);
+  background: color-mix(in srgb, var(--c-1st) 8%, transparent);
+}
+
+.translation-badge--fallback {
+  color: var(--c-faint);
+}
+
+.article__notice {
+  display: block;
+  margin: var(--sp-5) 0 0;
+  padding: var(--sp-3) var(--sp-4);
+  border-left: 2px solid var(--c-line-strong);
+  background: var(--c-bg-sunk);
+  color: var(--c-muted);
+  font-size: var(--fs-2);
+  line-height: 1.6;
+}
+
+.article__notice p {
+  margin: 0;
+}
+
+.article__notice p + p {
+  margin-top: var(--sp-1);
+}
+
+.article__notice--machine {
+  border-left-color: var(--c-1st);
+}
+
+.article__notice--fallback {
+  border-left-color: var(--c-2nd);
+}
+
+.article__notice--stale {
+  border-left-color: var(--c-error);
+  color: var(--c-error);
+}
+
+.article__notice__tag {
+  display: inline-flex;
+  margin-right: 0.45em;
+  padding: 0.05em 0.45em;
+  border-radius: var(--radius-sm);
+  background: var(--c-2nd);
+  color: var(--c-1);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  letter-spacing: var(--ls-wide);
+  vertical-align: 0.08em;
+}
+
+.article__translation-source {
+  margin: var(--sp-5) 0 0;
   font-family: var(--font-mono);
   font-size: var(--fs-1);
   color: var(--c-faint);

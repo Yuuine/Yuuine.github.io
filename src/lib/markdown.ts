@@ -8,6 +8,7 @@ import rehypeKatex from 'rehype-katex';
 import rehypeMermaid from 'rehype-mermaid';
 import rehypeShiki from '@shikijs/rehype';
 import rehypeStringify from 'rehype-stringify';
+import { DEFAULT_LOCALE, type Locale } from './i18n';
 
 /** 最小 hast 节点形状，避免为了一个插件引入完整类型依赖 */
 interface HastNode {
@@ -194,10 +195,16 @@ export async function renderMarkdown(markdown: string): Promise<RenderedMarkdown
   return { html: String(file), toc };
 }
 
-/** 估算中文阅读时长（按 350 字/分钟） */
-export function readingTime(markdown: string): number {
+/**
+ * 估算阅读时长。
+ *
+ * 中文按 350 字/分钟；英文按词数、220 词/分钟。译文是独立正文，
+ * 不能沿用中文原文的分钟数，否则英文页会显示一个明显偏短的阅读时间。
+ */
+export function readingTime(markdown: string, locale: Locale = DEFAULT_LOCALE): number {
   const text = markdown.replace(/```[\s\S]*?```/g, '').replace(/[#>*`\-\[\]()]/g, '');
   const cjk = (text.match(/[\u4e00-\u9fa5]/g) ?? []).length;
   const words = (text.match(/[A-Za-z0-9]+/g) ?? []).length;
+  if (locale === 'en') return Math.max(1, Math.round(words / 220));
   return Math.max(1, Math.round((cjk + words * 1.5) / 350));
 }

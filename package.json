@@ -8,7 +8,9 @@
     "prebuild": "node scripts/build-brand.mjs",
     "build": "next build",
     "preview": "npx --yes serve@latest out",
-    "lint": "eslint"
+    "lint": "eslint",
+    "translate": "node scripts/translate.mjs",
+    "i18n:check": "node scripts/translate.mjs --check"
   },
   "dependencies": {
     "@shikijs/rehype": "^4.4.3",

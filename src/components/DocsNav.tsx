@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useSyncExternalStore } from 'react';
 import type { DocsGroup } from '@/lib/docs';
+import { DEFAULT_LOCALE } from '@/lib/i18n';
 
 /** 与 SiteChrome 的预绘制脚本共用这个键，两边写错一个字符收起状态就恢复不了 */
 const STORAGE_KEY = 'docs-nav';
@@ -139,6 +140,7 @@ export default function DocsNav({
                         <Link
                           className={`docs-nav__link${active ? ' is-active' : ''}`}
                           href={entry.href}
+                          lang={entry.fallback ? DEFAULT_LOCALE : undefined}
                           aria-current={active ? 'page' : undefined}
                         >
                           {entry.title}

@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import type { ArticleMeta } from '@/lib/articles';
+import type { ResolvedArticle } from '@/lib/localize';
 import { formatDate } from '@/lib/format';
-import { localeHref, type Locale } from '@/lib/i18n';
+import { DEFAULT_LOCALE, localeHref, type Locale } from '@/lib/i18n';
+import TranslationBadge from './TranslationBadge';
 
 /** 文章卡片，文章列表与分类页共用同一份，避免两处各写一遍后走样 */
 export default function ArticleCard({
@@ -9,11 +10,13 @@ export default function ArticleCard({
   locale,
   minutesLabel,
   categoryLabels,
+  badge,
 }: {
-  article: ArticleMeta;
+  article: ResolvedArticle;
   locale: Locale;
   minutesLabel: string;
   categoryLabels: Record<string, string>;
+  badge?: { kind: 'machine' | 'fallback'; label: string };
 }) {
   return (
     <li>
@@ -22,8 +25,11 @@ export default function ArticleCard({
           <time dateTime={article.date}>{formatDate(article.date)}</time>
           <span className="card__dot" />
           <span>{article.categories.map((c) => categoryLabels[c] ?? c).join(' / ')}</span>
+          {badge && <TranslationBadge kind={badge.kind} label={badge.label} />}
         </div>
-        <h3 className="card__title">{article.title}</h3>
+        <h3 className="card__title" lang={article.fallback ? DEFAULT_LOCALE : undefined}>
+          {article.title}
+        </h3>
         <p className="card__desc">{article.description}</p>
         <div className="card__foot">
           <span>{minutesLabel}</span>

@@ -72,11 +72,11 @@ interface SeoInput {
   /** 文章标签，映射到 keywords 与 og 的 tag */
   tags?: string[];
   /**
-   * 该页面在其它语言下是否有真正不同的内容。
-   * false 时 canonical 收敛回默认语言，并且不发 hreflang ——
-   * 「同一个页面」和「同一份内容的副本」是两回事，混在一起两个信号都会失效。
+   * 该页面真实存在的语言版本。
+   * 缺省是全部语言（界面页与分类页确实各有三份文案）；
+   * 文章页只传「中文 + 有译文的语言」，没有译文的语言不能声明成替代版本。
    */
-  translated?: boolean;
+  availableLocales?: readonly Locale[];
 }
 
 /**
@@ -93,11 +93,14 @@ export function buildMetadata({
   type = 'website',
   publishedTime,
   tags,
-  translated = true,
+  availableLocales,
 }: SeoInput): Metadata {
   const dict = getDictionary(locale);
   const desc = description ?? dict.siteDescription;
-  const href = localeHref(locale, path);
+  const available = LOCALES.filter((l) => (availableLocales ?? LOCALES).includes(l));
+  // 当前语言没有真实内容时，canonical 与 og:url 都收敛回中文原文
+  const canonicalLocale = available.includes(locale) ? locale : DEFAULT_LOCALE;
+  const href = localeHref(canonicalLocale, path);
 
   return {
     // 没给标题就整个不写这个键。写成 `title: undefined` 会覆盖根布局的
@@ -106,11 +109,12 @@ export function buildMetadata({
     description: desc,
     ...(tags?.length ? { keywords: tags } : {}),
     alternates: {
-      canonical: translated ? href : localeHref(DEFAULT_LOCALE, path),
-      ...(translated
+      canonical: href,
+      // 只有一种真实语言时不发 hreflang；一份中文正文不构成多语言替代
+      ...(available.length > 1
         ? {
             languages: {
-              ...Object.fromEntries(LOCALES.map((l) => [l, localeHref(l, path)])),
+              ...Object.fromEntries(available.map((l) => [l, localeHref(l, path)])),
               'x-default': localeHref(DEFAULT_LOCALE, path),
             },
           }
@@ -120,8 +124,10 @@ export function buildMetadata({
       type,
       url: absoluteUrl(href),
       siteName: SITE.title,
-      locale: OG_LOCALE[locale],
-      alternateLocale: LOCALES.filter((l) => l !== locale).map((l) => OG_LOCALE[l]),
+      locale: OG_LOCALE[canonicalLocale],
+      alternateLocale: available
+        .filter((l) => l !== canonicalLocale)
+        .map((l) => OG_LOCALE[l]),
       title: pageTitle(locale, title),
       description: desc,
       // 分享卡由 scripts/build-brand.mjs 从字标路径生成，不依赖构建机字体

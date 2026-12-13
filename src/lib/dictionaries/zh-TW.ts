@@ -98,6 +98,13 @@ export const zhTW = {
     next: '下一篇',
     related: '相關文章',
     translationNotice: '這篇文章目前只有簡體中文版。',
+    machineNotice: '本頁由機器轉換自簡體中文，內容以簡體中文原文為準。',
+    machineShort: '機翻',
+    chineseOnlyShort: '中文',
+    viewOriginal: '檢視簡體中文原文',
+    translatedAt: '譯文產生於',
+    staleNotice: '簡體中文原文已更新，此譯文可能尚未同步。',
+    translatedFrom: '譯自簡體中文。',
   },
 
   notFound: {

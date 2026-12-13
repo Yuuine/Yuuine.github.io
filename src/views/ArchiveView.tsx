@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { getAllArticles, type Article } from '@/lib/articles';
+import TranslationBadge from '@/components/TranslationBadge';
 import { formatDate, formatYear } from '@/lib/format';
-import { getDictionary, localeHref, type Locale } from '@/lib/i18n';
+import { DEFAULT_LOCALE, getDictionary, localeHref, type Locale } from '@/lib/i18n';
+import { getLocalizedArticles, type ResolvedArticle } from '@/lib/localize';
 
 /**
  * 归档页：按发布年份分组，年份内保持时间倒序。
@@ -11,10 +12,10 @@ import { getDictionary, localeHref, type Locale } from '@/lib/i18n';
  */
 export default async function ArchiveView({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
-  const articles = await getAllArticles();
+  const articles = await getLocalizedArticles(locale);
 
   // 文章已按时间倒序，Map 的插入顺序自然就是年份倒序
-  const byYear = new Map<string, Article[]>();
+  const byYear = new Map<string, ResolvedArticle[]>();
   for (const article of articles) {
     const year = formatYear(article.date);
     const entries = byYear.get(year) ?? [];
@@ -40,7 +41,18 @@ export default async function ArchiveView({ locale }: { locale: Locale }) {
             {entries.map((article) => (
               <li key={article.permalink}>
                 <Link className="doc-list__link" href={localeHref(locale, article.permalink)}>
-                  <span className="doc-list__title">{article.title}</span>
+                  <span
+                    className="doc-list__title"
+                    lang={article.fallback ? DEFAULT_LOCALE : undefined}
+                  >
+                    {article.title}
+                    {article.machine && (
+                      <TranslationBadge kind="machine" label={dict.article.machineShort} />
+                    )}
+                    {article.fallback && (
+                      <TranslationBadge kind="fallback" label={dict.article.chineseOnlyShort} />
+                    )}
+                  </span>
                   <time className="doc-list__date" dateTime={article.date}>
                     {formatDate(article.date)}
                   </time>

@@ -105,6 +105,13 @@ export const zhCN = {
     next: '下一篇',
     related: '相关文章',
     translationNotice: '',
+    machineNotice: '',
+    machineShort: '',
+    chineseOnlyShort: '',
+    viewOriginal: '',
+    translatedAt: '',
+    staleNotice: '',
+    translatedFrom: '',
   },
 
   notFound: {

@@ -52,7 +52,7 @@ export default function SiteChrome({
 
   return (
     <>
-      <JsonLd data={webSiteSchema()} />
+      <JsonLd data={webSiteSchema(locale)} />
       <script dangerouslySetInnerHTML={{ __html: prepaintScript }} />
       <a className="skip-link" href="#main">
         {dict.header.skip}

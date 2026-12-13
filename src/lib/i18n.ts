@@ -25,8 +25,15 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
 export const DEFAULT_LOCALE: Locale = 'zh-CN';
 export const PREFIXED_LOCALES = LOCALES.filter((l) => l !== DEFAULT_LOCALE) as Locale[];
 
+/** 可提供译文的语言。源语言 zh-CN 永远是原文，不接受译文文件 */
+export type TranslatedLocale = Exclude<Locale, 'zh-CN'>;
+
 export function isLocale(value: string): value is Locale {
   return (LOCALES as readonly string[]).includes(value);
+}
+
+export function isTranslatedLocale(value: string): value is TranslatedLocale {
+  return PREFIXED_LOCALES.includes(value as Locale);
 }
 
 export function getDictionary(locale: Locale): Dictionary {

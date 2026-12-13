@@ -1,5 +1,5 @@
-import type { ArticleMeta } from './articles';
-import { DEFAULT_LOCALE } from './i18n';
+import type { ResolvedArticle } from './localize';
+import { DEFAULT_LOCALE, localeHref, type Locale } from './i18n';
 import { SITE, absoluteUrl } from './site';
 
 /**
@@ -18,20 +18,22 @@ function personSchema() {
   };
 }
 
-export function webSiteSchema() {
+export function webSiteSchema(locale: Locale) {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: SITE.title,
     url: SITE.url,
-    inLanguage: DEFAULT_LOCALE,
+    inLanguage: locale,
     author: personSchema(),
   };
 }
 
-export function blogPostingSchema(article: ArticleMeta) {
-  // canonical 一律指向中文原文，非中文的那两份只是同一内容的副本
-  const url = absoluteUrl(article.permalink);
+export function blogPostingSchema(article: ResolvedArticle, locale: Locale) {
+  // 回退页展示的是中文正文、canonical 也指中文，结构化数据必须跟着 canonical 走，
+  // 否则同一个 URL 会对搜索引擎断言两种语言。
+  const canonicalLocale = article.fallback ? DEFAULT_LOCALE : locale;
+  const url = absoluteUrl(localeHref(canonicalLocale, article.permalink));
 
   return {
     '@context': 'https://schema.org',
@@ -42,7 +44,16 @@ export function blogPostingSchema(article: ArticleMeta) {
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
     datePublished: new Date(article.date).toISOString(),
     dateModified: new Date(article.updated).toISOString(),
-    inLanguage: DEFAULT_LOCALE,
+    inLanguage: canonicalLocale,
+    ...(canonicalLocale !== DEFAULT_LOCALE
+      ? {
+          translationOfWork: {
+            '@type': 'BlogPosting',
+            '@id': absoluteUrl(article.permalink),
+            inLanguage: DEFAULT_LOCALE,
+          },
+        }
+      : {}),
     author: personSchema(),
     keywords: article.tags.join(', '),
     articleSection: article.categories.join(', '),

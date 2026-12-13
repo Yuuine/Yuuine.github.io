@@ -102,15 +102,23 @@ app/  ──▶  views/  ──▶  components/  ──▶  lib/  ──▶  con
 
 ## 多语言
 
-界面文案三语，文章正文目前只有中文。
+界面文案三语；文章正文以简体中文为唯一权威，en / zh-TW 提供可选的机器翻译版本。译文不新增 URL，和中文原文共用 permalink，只在语言前缀下换个正文。
 
 | 关注点 | 做法 |
 |---|---|
 | 字典 | `lib/dictionaries/{zh-CN,zh-TW,en}.ts`，类型由简中推导，漏字段构建期报错 |
 | 取词 | `getDictionary(locale)`，组件接收 `locale` 或文案 props |
 | 路径 | 一律写「默认语言下的路径」，渲染时过 `localeHref(locale, path)` |
-| 未翻译内容 | `buildMetadata({ translated: false })`：canonical 收敛回中文原文且不发 hreflang |
+| 内容模型 | 中文原文是 `Article`；译文是同目录侧车 `.en.md` / `.zh-TW.md`，按 `translationOf` 挂到原文上；视图只读 `resolveArticle(article, locale)` |
+| 译文状态 | `reviewed: false` 显示机翻横幅；`true` 撤标。`sourceHash` 与当前原文不一致时提示译文过期 |
+| 未翻译内容 | 回退中文正文 + 提示；canonical 指中文、不发该语言 hreflang、不进 sitemap |
+| 已翻译内容 | 自 canonical；hreflang 只列真实存在的语言，`x-default` 指中文；机翻页照常收录 |
+| 生成 | `scripts/translate.mjs` 在本地调 OpenAI 兼容接口，译文入库；构建与 CI 不联网 |
 | 切换器 | `LanguageSwitcher` 基座是 `<details>`，原生开合、无 JS 可用；只补了原生缺的点外部关闭与 Esc 关闭。href 由 `usePathname()` 剥掉当前语言前缀得到，在文章页也能停在原篇 |
+
+侧车文件的 `translationOf` 是唯一关联键，文件名后缀只做组织约定；移动源文件不会丢译文，找不到原文的孤儿译文会让构建失败。`sourceHash` 的算法在 `lib/source-hash.mjs`，加载器与翻译脚本共用，避免两份实现漂移。
+
+机翻脚本只译散文：代码块、行内代码、公式、URL、HTML 与 Mermaid 图内标签保持原样；落盘前用 remark 做 AST 结构比对，不通过的译文不写文件。`reviewed: true` 的译文不会被默认覆盖。
 
 ---
 

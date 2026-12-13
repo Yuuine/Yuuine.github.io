@@ -1,6 +1,11 @@
 import type { MetadataRoute } from 'next';
 import { getAllArticles, getCategoryCounts } from '@/lib/articles';
-import { DEFAULT_LOCALE, PREFIXED_LOCALES } from '@/lib/i18n';
+import {
+  DEFAULT_LOCALE,
+  PREFIXED_LOCALES,
+  isTranslatedLocale,
+  type TranslatedLocale,
+} from '@/lib/i18n';
 import { SITE } from '@/lib/site';
 
 // 静态导出下，约定文件必须显式声明为静态，否则构建报错
@@ -20,8 +25,8 @@ const UI_ROUTES: ReadonlyArray<{ path: string; priority: number; changeFrequency
 /**
  * sitemap.xml —— 绝对 URL 一律走 SITE.url，保证与 canonical 指向同一域名。
  *
- * 文章正文只有中文，非中文的文章页 canonical 收敛回中文原文（见 buildMetadata 的
- * translated），所以这里只列中文那一条，不把副本喂给搜索引擎。
+ * 文章只为真实存在的语言生成条目：中文原文永远在；en / zh-TW 只在有译文时加入，
+ * 并声明完整的 alternates。没有译文的中文回退页不进 sitemap。
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [articles, categories] = await Promise.all([getAllArticles(), getCategoryCounts()]);
@@ -53,13 +58,36 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
   );
 
-  const articleRoutes: MetadataRoute.Sitemap = articles.map((a) => ({
-    url: `${SITE.url}${a.permalink}`,
-    // 用 updated 而不是 date：改了老文章，sitemap 才会跟着动
-    lastModified: new Date(a.updated),
-    changeFrequency: 'monthly',
-    priority: 0.8,
-  }));
+  const articleRoutes: MetadataRoute.Sitemap = articles.flatMap((article) => {
+    const translated = PREFIXED_LOCALES.filter(
+      (locale): locale is TranslatedLocale =>
+        isTranslatedLocale(locale) && article.translations[locale] !== undefined,
+    );
+
+    const languages: Record<string, string> = Object.fromEntries([
+      [DEFAULT_LOCALE, href(DEFAULT_LOCALE, article.permalink)],
+      ...translated.map((locale) => [locale, href(locale, article.permalink)]),
+    ]);
+
+    const zhEntry: Entry = {
+      url: href(DEFAULT_LOCALE, article.permalink),
+      // 用 updated 而不是 date：改了老文章，sitemap 才会跟着动
+      lastModified: new Date(article.updated),
+      changeFrequency: 'monthly',
+      priority: 0.8,
+      ...(translated.length > 0 ? { alternates: { languages } } : {}),
+    };
+
+    const translatedEntries: Entry[] = translated.map((locale) => ({
+      url: href(locale, article.permalink),
+      lastModified: new Date(article.translations[locale]?.translatedAt ?? article.updated),
+      changeFrequency: 'monthly',
+      priority: 0.8,
+      alternates: { languages },
+    }));
+
+    return [zhEntry, ...translatedEntries];
+  });
 
   return [...uiRoutes, ...categoryRoutes, ...articleRoutes];
 }

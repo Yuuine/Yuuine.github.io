@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import ArticleCard from '@/components/ArticleCard';
-import { getAllArticles } from '@/lib/articles';
 import { getDictionary, localeHref, type Locale } from '@/lib/i18n';
+import { getLocalizedArticles } from '@/lib/localize';
 import Hero from './home/Hero';
 
 export default async function HomeView({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
-  const articles = await getAllArticles();
+  const articles = await getLocalizedArticles(locale);
   const featured = articles.slice(0, 4);
 
   return (
@@ -26,15 +26,24 @@ export default async function HomeView({ locale }: { locale: Locale }) {
           </div>
 
           <ul className="card-grid">
-            {featured.map((a) => (
-              <ArticleCard
-                key={a.permalink}
-                article={a}
-                locale={locale}
-                minutesLabel={dict.common.minutes(a.minutes)}
-                categoryLabels={dict.categories}
-              />
-            ))}
+            {featured.map((a) => {
+              const badge = a.machine
+                ? { kind: 'machine' as const, label: dict.article.machineShort }
+                : a.fallback
+                  ? { kind: 'fallback' as const, label: dict.article.chineseOnlyShort }
+                  : undefined;
+
+              return (
+                <ArticleCard
+                  key={a.permalink}
+                  article={a}
+                  locale={locale}
+                  minutesLabel={dict.common.minutes(a.minutes)}
+                  categoryLabels={dict.categories}
+                  badge={badge}
+                />
+              );
+            })}
           </ul>
         </section>
       </div>

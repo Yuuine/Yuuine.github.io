@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { getAllArticles } from '@/lib/articles';
+import TranslationBadge from '@/components/TranslationBadge';
 import { formatDate } from '@/lib/format';
-import { getDictionary, localeHref, type Locale } from '@/lib/i18n';
+import { DEFAULT_LOCALE, getDictionary, localeHref, type Locale } from '@/lib/i18n';
+import { getLocalizedArticles } from '@/lib/localize';
 
 /**
  * 分类页。
@@ -19,7 +20,7 @@ export default async function CategoryView({
 }) {
   const dict = getDictionary(locale);
   const name = dict.categories[slug] ?? slug;
-  const articles = (await getAllArticles()).filter((a) => a.categories.includes(slug));
+  const articles = (await getLocalizedArticles(locale)).filter((a) => a.categories.includes(slug));
 
   return (
     <div className="doc-body">
@@ -32,7 +33,15 @@ export default async function CategoryView({
         {articles.map((a) => (
           <li key={a.permalink}>
             <Link className="doc-list__link" href={localeHref(locale, a.permalink)}>
-              <span className="doc-list__title">{a.title}</span>
+              <span className="doc-list__title" lang={a.fallback ? DEFAULT_LOCALE : undefined}>
+                {a.title}
+                {a.machine && (
+                  <TranslationBadge kind="machine" label={dict.article.machineShort} />
+                )}
+                {a.fallback && (
+                  <TranslationBadge kind="fallback" label={dict.article.chineseOnlyShort} />
+                )}
+              </span>
               <time className="doc-list__date" dateTime={a.date}>
                 {formatDate(a.date)}
               </time>

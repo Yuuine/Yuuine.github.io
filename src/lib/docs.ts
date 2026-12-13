@@ -1,10 +1,15 @@
-import { getAllArticles, getCategoryCounts } from './articles';
+import { getCategoryCounts } from './articles';
 import { getDictionary, localeHref, type Locale } from './i18n';
+import { getLocalizedArticles } from './localize';
 
 export interface DocsEntry {
   title: string;
   href: string;
   date: string;
+  /** 当前语言下是机翻；列表里显示短标 */
+  machine: boolean;
+  /** 当前语言下没有译文，标题仍是中文；列表里显示短标 */
+  fallback: boolean;
 }
 
 export interface DocsGroup {
@@ -24,13 +29,19 @@ export interface DocsGroup {
  */
 export async function getDocsTree(locale: Locale): Promise<DocsGroup[]> {
   const dict = getDictionary(locale);
-  const [articles, counts] = await Promise.all([getAllArticles(), getCategoryCounts()]);
+  const [articles, counts] = await Promise.all([getLocalizedArticles(locale), getCategoryCounts()]);
 
   const byCategory = new Map<string, DocsEntry[]>();
   for (const a of articles) {
     for (const c of a.categories) {
       const list = byCategory.get(c) ?? [];
-      list.push({ title: a.title, href: localeHref(locale, a.permalink), date: a.date });
+      list.push({
+        title: a.title,
+        href: localeHref(locale, a.permalink),
+        date: a.date,
+        machine: a.machine,
+        fallback: a.fallback,
+      });
       byCategory.set(c, list);
     }
   }

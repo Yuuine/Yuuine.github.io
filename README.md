@@ -4,13 +4,15 @@
 
 ---
 
-## 四条命令
+## 常用命令
 
 ```bash
 npm run dev       # 开发 → http://localhost:3000
 npm run build     # 构建 → 产物在 out/
 npm run preview   # 预览构建产物（发布前用这个检查）
 npm run lint      # 代码检查
+npm run translate # 本地生成/更新文章机翻（需要 API key）
+npm run i18n:check # 查译文缺失与过期，不联网
 ```
 
 **`dev` 和 `preview` 的区别**：`dev` 是即时编译、带热更新，写东西时用；`preview` 服务的是真实的 `out/` 产物，性能和行为跟线上完全一致。改完样式想确认最终效果，必须跑 `preview`。
@@ -66,6 +68,65 @@ math: false
 
 写完跑一次 `npm run build`，如果 front-matter 写错了（比如漏了 `title`），构建会直接失败并告诉你哪一篇有问题。
 
+### 文章译文
+
+文章正文以**简体中文为唯一权威**。`en` / `zh-TW` 的译文是同目录侧车文件：
+
+```text
+src/content/articles/ai/mcp/introduceMCP.md        # 中文原文
+src/content/articles/ai/mcp/introduceMCP.en.md     # 英文机翻
+src/content/articles/ai/mcp/introduceMCP.zh-TW.md  # 繁中机翻
+```
+
+译文文件的 front-matter：
+
+```yaml
+---
+translationOf: /ai/mcp/introduceMCP/   # 必填：中文原文的 permalink
+locale: en                             # 必填：en 或 zh-TW，必须与文件名后缀一致
+title: What is MCP?                    # 必填：译好的标题
+description: ...                       # 必填：译好的摘要
+sourceHash: <64 位十六进制>            # 必填：脚本生成，用于判断译文是否过期
+engine: deepseek-chat                  # 生成模型，便于追溯
+translatedAt: 2026-12-13               # 译文生成日期
+reviewed: false                        # 人工校对后改成 true，页面撤掉机翻横幅
+---
+```
+
+译文不写 `permalink` / `date` / `categories` / `tags`，这些继承中文原文；正文从 `##` 开始。
+脚本只译散文，代码块、行内代码、公式、URL、HTML 与 Mermaid 图内标签保持原样。
+
+**生成译文**
+
+1. 复制 `.env.example` 为 `.env.local`，填入 `TRANSLATE_API_KEY`。脚本会自己读取 `.env.local`，key 不入库。
+2. 先看计划，不联网、不写文件：
+
+   ```bash
+   node scripts/translate.mjs --missing --dry-run
+   ```
+
+3. 只译一篇、一种语言：
+
+   ```bash
+   node scripts/translate.mjs --locale en --slug /ai/mcp/introduceMCP/
+   ```
+
+4. 批量补缺失（默认还会更新已过期的机翻；`reviewed: true` 的译文默认不动，`--force` 才覆盖）：
+
+   ```bash
+   npm run translate
+   ```
+
+5. 提交前检查覆盖率与过期：
+
+   ```bash
+   npm run i18n:check
+   ```
+
+> npm 12 的 `npm run` 不保证把 `--` 后面的参数转给脚本。需要带 `--slug` / `--locale` / `--dry-run` 时，直接跑 `node scripts/translate.mjs ...`；`npm run translate` 不带参数，按默认规则补缺失并更新过期机翻。
+
+没有译文的文章页会回退到中文正文并显示提示，canonical 指中文，不会进 sitemap。
+
 ### 项目
 
 编辑 `src/data/projects.ts`，往数组里加一条：
@@ -97,7 +158,7 @@ math: false
 |---|---|
 | 改导航、页脚、页面标题这些文案 | `src/lib/dictionaries/` 下的三份文件，漏改一份构建会直接失败 |
 | 加一种语言 | `src/lib/i18n.ts` 的 `LOCALES` 加一项、新建一份字典，再复制 `src/app/en/` 为新语言的静态路由目录（`LOCALES` 只影响切换器与 sitemap） |
-| 文章正文 | 目前只有中文。非中文的文章页会显示一行提示，SEO 上 canonical 收敛回中文原文 |
+| 文章正文 | 简体中文是原文；en / zh-TW 用侧车机翻，见上文「文章译文」 |
 
 中文刻意留在根路径、不加前缀，这样 19 篇文章的地址和以前完全一致。静态导出做不了重定向，加了前缀就没有退路。
 

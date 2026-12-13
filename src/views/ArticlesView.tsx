@@ -1,7 +1,8 @@
 import Link from 'next/link';
+import TranslationBadge from '@/components/TranslationBadge';
 import { getDocsTree } from '@/lib/docs';
 import { formatDate } from '@/lib/format';
-import { getDictionary, type Locale } from '@/lib/i18n';
+import { DEFAULT_LOCALE, getDictionary, type Locale } from '@/lib/i18n';
 
 /**
  * 文章索引。表单来自文档树 —— 分类作分节，节内是链接列表，日期贴在行尾。
@@ -29,7 +30,18 @@ export default async function ArticlesView({ locale }: { locale: Locale }) {
             {group.articles.map((entry) => (
               <li key={entry.href}>
                 <Link className="doc-list__link" href={entry.href}>
-                  <span className="doc-list__title">{entry.title}</span>
+                  <span
+                    className="doc-list__title"
+                    lang={entry.fallback ? DEFAULT_LOCALE : undefined}
+                  >
+                    {entry.title}
+                    {entry.machine && (
+                      <TranslationBadge kind="machine" label={dict.article.machineShort} />
+                    )}
+                    {entry.fallback && (
+                      <TranslationBadge kind="fallback" label={dict.article.chineseOnlyShort} />
+                    )}
+                  </span>
                   <time className="doc-list__date" dateTime={entry.date}>
                     {formatDate(entry.date)}
                   </time>

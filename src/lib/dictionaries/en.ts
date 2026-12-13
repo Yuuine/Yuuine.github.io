@@ -104,6 +104,15 @@ export const en = {
     next: 'Next',
     related: 'Related posts',
     translationNotice: 'This post is currently only available in Chinese.',
+    machineNotice:
+      'This page was machine-translated from Simplified Chinese. The Chinese original is authoritative.',
+    machineShort: 'MT',
+    chineseOnlyShort: 'ZH',
+    viewOriginal: 'View the Chinese original',
+    translatedAt: 'Translated on',
+    staleNotice:
+      'The Chinese original has changed since this translation was generated; some parts may be out of date.',
+    translatedFrom: 'Translated from Simplified Chinese.',
   },
 
   notFound: {

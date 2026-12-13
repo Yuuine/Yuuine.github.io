@@ -159,6 +159,13 @@
   color: var(--c-1st);
 }
 
+.doc-list__title {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
 .doc-list__date {
   flex: none;
   font-family: var(--font-mono);

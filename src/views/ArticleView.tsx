@@ -4,30 +4,31 @@ import ArticleToc from '@/components/ArticleToc';
 import BackToTop from '@/components/BackToTop';
 import DiagramZoom from '@/components/DiagramZoom';
 import JsonLd from '@/components/JsonLd';
-import type { Article } from '@/lib/articles';
 import { getRelatedArticles } from '@/lib/articles';
 import { getReadingOrder } from '@/lib/docs';
 import { formatDate } from '@/lib/format';
 import { DEFAULT_LOCALE, getDictionary, localeHref, type Locale } from '@/lib/i18n';
+import { resolveArticle, type ResolvedArticle } from '@/lib/localize';
 import { renderMarkdown } from '@/lib/markdown';
 import { blogPostingSchema } from '@/lib/schema';
 
 /**
- * 文章正文目前只有中文。非默认语言下仍然生成同一个 URL 结构（/en/<文章>/），
- * 这样语言切换在文章页上不会失效，将来补译文也只是换掉 body，不用迁移 URL。
- * 正文是同一份，所以按语言给 canonical 会制造重复内容 —— 统一指向中文原文。
+ * 文章页。
+ *
+ * 中文是唯一权威原文；非中文可能是译文（机翻或人工校对），也可能没有译文而回退到中文。
+ * 三种状态在这里各给一条提示，正文、标题、JSON-LD 都取解析后的结果。
  */
 export default async function ArticleView({
   article,
   locale,
 }: {
-  article: Article;
+  article: ResolvedArticle;
   locale: Locale;
 }) {
   const dict = getDictionary(locale);
   const { html, toc } = await renderMarkdown(article.body);
   const order = await getReadingOrder(locale);
-  const related = await getRelatedArticles(article);
+  const related = (await getRelatedArticles(article)).map((item) => resolveArticle(item, locale));
 
   /**
    * 上下篇按左栏的阅读顺序走，不按时间轴。
@@ -40,9 +41,12 @@ export default async function ArticleView({
   const previous = at > 0 ? order[at - 1] : undefined;
   const next = at >= 0 ? order[at + 1] : undefined;
 
+  const chineseLang = article.fallback ? DEFAULT_LOCALE : undefined;
+  const translated = locale !== DEFAULT_LOCALE && !article.fallback;
+
   return (
     <article className={`article${toc.length ? ' article--with-toc' : ''}`}>
-      <JsonLd data={blogPostingSchema(article)} />
+      <JsonLd data={blogPostingSchema(article, locale)} />
       {/* 目录在 DOM 里排在正文前，键盘用户不必先翻完整篇才够得着它 */}
       {toc.length > 0 && <ArticleToc items={toc} label={dict.article.toc} />}
 
@@ -61,8 +65,14 @@ export default async function ArticleView({
               </span>
             ))}
           </div>
-          <h1 className="article__title">{article.title}</h1>
-          {article.description && <p className="article__desc">{article.description}</p>}
+          <h1 className="article__title" lang={chineseLang}>
+            {article.title}
+          </h1>
+          {article.description && (
+            <p className="article__desc" lang={chineseLang}>
+              {article.description}
+            </p>
+          )}
 
           {article.tags.length > 0 && (
             <ul className="article__tags">
@@ -71,13 +81,58 @@ export default async function ArticleView({
               ))}
             </ul>
           )}
+
+          {/* 机翻：给出来源与原文入口。reviewed 后这里不再出现 */}
+          {translated && article.machine && (
+            <aside className="article__notice article__notice--machine">
+              {/* 短标和提示正文要处在同一个行盒里；拆成两个 flex 子项时，
+                  窄屏下正文整段换行，短标会孤零零留在上一行 */}
+              <p>
+                <span className="article__notice__tag">{dict.article.machineShort}</span>{' '}
+                {dict.article.machineNotice}
+              </p>
+              <p>
+                <Link href={localeHref(DEFAULT_LOCALE, article.permalink)}>
+                  {dict.article.viewOriginal}
+                </Link>
+                {article.translatedAt && (
+                  <>
+                    {' · '}
+                    {dict.article.translatedAt} {formatDate(article.translatedAt)}
+                  </>
+                )}
+              </p>
+            </aside>
+          )}
+
+          {/* 人工校对的译文：不挂机翻标，但保留回原文的出口 */}
+          {translated && !article.machine && (
+            <p className="article__translation-source">
+              {dict.article.translatedFrom}{' '}
+              <Link href={localeHref(DEFAULT_LOCALE, article.permalink)}>
+                {dict.article.viewOriginal}
+              </Link>
+            </p>
+          )}
+
+          {/* 没有译文：正文仍是中文，提示读者这一点 */}
+          {locale !== DEFAULT_LOCALE && article.fallback && dict.article.translationNotice && (
+            <p className="article__notice article__notice--fallback">
+              {dict.article.translationNotice}
+            </p>
+          )}
+
+          {/* 译文基于的原文版本已变化：仍可读，但不能假装是最新的 */}
+          {article.stale && (
+            <p className="article__notice article__notice--stale">{dict.article.staleNotice}</p>
+          )}
         </header>
 
-        {locale !== DEFAULT_LOCALE && dict.article.translationNotice && (
-          <p className="placeholder">{dict.article.translationNotice}</p>
-        )}
-
-        <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+        <div
+          className="prose"
+          lang={article.fallback ? DEFAULT_LOCALE : locale}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
 
         <DiagramZoom labels={dict.article.diagram} />
 
@@ -91,9 +146,14 @@ export default async function ArticleView({
           <aside className="article__related">
             <h2 className="article__related-title">{dict.article.related}</h2>
             <ul>
-              {related.map((a) => (
-                <li key={a.permalink}>
-                  <Link href={localeHref(locale, a.permalink)}>{a.title}</Link>
+              {related.map((item) => (
+                <li key={item.permalink}>
+                  <Link
+                    href={localeHref(locale, item.permalink)}
+                    lang={item.fallback ? DEFAULT_LOCALE : undefined}
+                  >
+                    {item.title}
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -104,7 +164,12 @@ export default async function ArticleView({
           {previous ? (
             <Link href={previous.href} className="article__nav-item">
               <span className="article__nav-label">{dict.article.prev}</span>
-              <span className="article__nav-title">{previous.title}</span>
+              <span
+                className="article__nav-title"
+                lang={previous.fallback ? DEFAULT_LOCALE : undefined}
+              >
+                {previous.title}
+              </span>
             </Link>
           ) : (
             <span />
@@ -112,7 +177,12 @@ export default async function ArticleView({
           {next ? (
             <Link href={next.href} className="article__nav-item article__nav-item--next">
               <span className="article__nav-label">{dict.article.next}</span>
-              <span className="article__nav-title">{next.title}</span>
+              <span
+                className="article__nav-title"
+                lang={next.fallback ? DEFAULT_LOCALE : undefined}
+              >
+                {next.title}
+              </span>
             </Link>
           ) : (
             <span />
