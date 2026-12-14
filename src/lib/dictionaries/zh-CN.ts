@@ -97,6 +97,8 @@ export const zhCN = {
 
   article: {
     toc: '目录',
+    tocCollapse: '收起目录',
+    tocExpand: '展开目录',
     backToTop: '回到顶部',
     updated: '最后更新',
     diagram: { zoomIn: '放大', zoomOut: '缩小', reset: '恢复原始大小' },

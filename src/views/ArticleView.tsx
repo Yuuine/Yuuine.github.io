@@ -48,7 +48,14 @@ export default async function ArticleView({
     <article className={`article${toc.length ? ' article--with-toc' : ''}`}>
       <JsonLd data={blogPostingSchema(article, locale)} />
       {/* 目录在 DOM 里排在正文前，键盘用户不必先翻完整篇才够得着它 */}
-      {toc.length > 0 && <ArticleToc items={toc} label={dict.article.toc} />}
+      {toc.length > 0 && (
+        <ArticleToc
+          items={toc}
+          label={dict.article.toc}
+          collapseLabel={dict.article.tocCollapse}
+          expandLabel={dict.article.tocExpand}
+        />
+      )}
 
       <div className="article__main">
         <header className="article__header">

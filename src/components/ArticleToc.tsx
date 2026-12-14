@@ -18,7 +18,17 @@ const LOCK_MAX = 5000;
  * 高亮有两个来源：点击时立即定位，其余时候由滚动位置推算。滚动过程中不读布局 ——
  * 各标题的位置只在挂载、改窗口、正文尺寸变化时量一次，滚动时只做算术比较。
  */
-export default function ArticleToc({ items, label }: { items: TocItem[]; label: string }) {
+export default function ArticleToc({
+  items,
+  label,
+  collapseLabel,
+  expandLabel,
+}: {
+  items: TocItem[];
+  label: string;
+  collapseLabel: string;
+  expandLabel: string;
+}) {
   const [open, setOpen] = useState(true);
   const [active, setActive] = useState(items[0]?.id ?? '');
   const ref = useRef<HTMLElement>(null);
@@ -136,15 +146,25 @@ export default function ArticleToc({ items, label }: { items: TocItem[]; label: 
     <nav className="toc" aria-label={label} ref={ref}>
       <button
         type="button"
-        className="collapse-toggle"
+        className="toc__toggle"
         aria-expanded={open}
+        aria-label={open ? collapseLabel : expandLabel}
+        title={open ? collapseLabel : expandLabel}
         onClick={() => setOpen((v) => !v)}
       >
-        {label}
-        <span className="caret" aria-hidden="true" />
+        <svg className="toc__chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="m6 4 4 4-4 4"
+          />
+        </svg>
       </button>
 
-      {open && (
+      <div className="toc__collapse" data-expanded={open} inert={!open}>
         <ol className="toc__list">
           {items.map((item) => {
             const current = item.id === active;
@@ -162,7 +182,7 @@ export default function ArticleToc({ items, label }: { items: TocItem[]; label: 
             );
           })}
         </ol>
-      )}
+      </div>
     </nav>
   );
 }

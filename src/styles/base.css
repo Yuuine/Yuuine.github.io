@@ -371,21 +371,22 @@ input:focus-visible,
 
 /* ---- 表格（技术文章里密度最高的元素） ------------------------------------ */
 
+/* 宽表在正文列内部横向滚动。表格本身不再设 display: block —— 那会破坏
+   table 布局；滚动交给外面的包装层，列宽仍由表格算法决定 */
+.prose .table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-line-strong) transparent;
+}
+
 .prose table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-2);
   line-height: 1.6;
-  display: block;
-  overflow-x: auto;
-  white-space: nowrap;
-}
-
-@media (min-width: 720px) {
-  .prose table {
-    display: table;
-    white-space: normal;
-  }
+  white-space: normal;
 }
 
 .prose thead {

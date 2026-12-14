@@ -90,6 +90,8 @@ export const zhTW = {
 
   article: {
     toc: '目錄',
+    tocCollapse: '收合目錄',
+    tocExpand: '展開目錄',
     backToTop: '回到頂部',
     updated: '最後更新',
     diagram: { zoomIn: '放大', zoomOut: '縮小', reset: '恢復原始大小' },

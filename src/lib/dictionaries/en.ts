@@ -96,6 +96,8 @@ export const en = {
 
   article: {
     toc: 'Contents',
+    tocCollapse: 'Collapse contents',
+    tocExpand: 'Expand contents',
     backToTop: 'Back to top',
     updated: 'Last updated',
     diagram: { zoomIn: 'Zoom in', zoomOut: 'Zoom out', reset: 'Reset to original size' },

@@ -139,6 +139,36 @@ function rehypeDiagramFrame() {
   };
 }
 
+/**
+ * 宽表格加一层横向滚动容器。
+ *
+ * 技术文章里的表格动辄五六列，最小内容宽度会超过 46rem 的正文列；直接让
+ * <table> 溢出会把右侧目录压在表格下面。包一层 .table-scroll，装不下时
+ * 在正文列内部横向滚动，而不是撑破网格。
+ */
+function rehypeWrapTables() {
+  return (tree: HastNode) => {
+    const walk = (node: HastNode) => {
+      if (!node.children) return;
+
+      node.children = node.children.map((child) => {
+        if (child.type === 'element' && child.tagName === 'table') {
+          return {
+            type: 'element',
+            tagName: 'div',
+            properties: { className: ['table-scroll'], tabIndex: 0 },
+            children: [child],
+          };
+        }
+        walk(child);
+        return child;
+      });
+    };
+
+    walk(tree);
+  };
+}
+
 export interface RenderedMarkdown {
   html: string;
   /** 一级标题，按出现顺序。正文没有标题时为空数组 */
@@ -185,6 +215,7 @@ export async function renderMarkdown(markdown: string): Promise<RenderedMarkdown
       errorFallback: (element) => element,
     })
     .use(rehypeDiagramFrame)
+    .use(rehypeWrapTables)
     .use(rehypeShiki, {
       // 双主题：base.css 里用 .is-dark-mode 切换 --shiki-dark 系列变量
       themes: { light: 'github-light', dark: 'github-dark-dimmed' },

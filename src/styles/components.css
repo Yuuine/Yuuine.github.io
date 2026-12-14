@@ -591,6 +591,55 @@ html.is-dark-mode .icon-btn__moon {
 /* 目录。窄屏不显示 —— 手机上是另一套交互（折叠块），不是把这一列压扁 */
 .toc {
   display: none;
+  position: relative;
+  /* 给竖线让出内侧位置：线在 1rem 处，列表与线的起点对齐 */
+  padding-left: 1rem;
+}
+
+/* 目录的竖线。收起时整条目录缩成右侧 2rem 窄条，这条线就是窄条的边 */
+.toc::before {
+  content: '';
+  position: absolute;
+  left: 1rem;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--c-line);
+  pointer-events: none;
+}
+
+/* 目录开关：竖线顶端的圆形箭头，不再占一行文字 */
+.toc__toggle {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-left: -0.875rem;
+  margin-bottom: var(--sp-2);
+  padding: 0;
+  border: 1px solid var(--c-line);
+  border-radius: 50%;
+  background: var(--c-bg);
+  color: var(--c-muted);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.toc__toggle:hover {
+  color: var(--c-1st);
+  border-color: var(--c-1st);
+}
+
+.toc__chevron {
+  transition: transform var(--dur) var(--ease-out);
+}
+
+.toc__toggle[aria-expanded='false'] .toc__chevron {
+  transform: rotate(180deg);
 }
 
 /* 折叠面板的开关。文章目录与文章区左栏共用一套外观 ——
@@ -629,7 +678,24 @@ html.is-dark-mode .icon-btn__moon {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-left: 1px solid var(--c-line);
+}
+
+/* 目录列表同样用 0fr → 1fr 过渡；收起后只剩 pill 开关 */
+.toc__collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--dur) var(--ease-out);
+}
+
+.toc__collapse[data-expanded='false'] {
+  grid-template-rows: 0fr;
+  /* 列表仍在 DOM 里，宽度会撑大 fixed 的 pill；收起时把宽度也归零 */
+  width: 0;
+}
+
+.toc__collapse > .toc__list {
+  min-height: 0;
+  overflow: hidden;
 }
 
 .toc__link {

@@ -131,7 +131,7 @@ export default function DocsNav({
                 <span className="caret" aria-hidden="true" />
               </button>
 
-              {expanded && (
+              <div className="docs-nav__collapse" data-expanded={expanded} inert={!expanded}>
                 <ul className="docs-nav__list">
                   {group.articles.map((entry) => {
                     const active = pathname === normalize(entry.href);
@@ -149,7 +149,7 @@ export default function DocsNav({
                     );
                   })}
                 </ul>
-              )}
+              </div>
             </section>
           );
         })}

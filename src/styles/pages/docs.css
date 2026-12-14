@@ -1,3 +1,10 @@
+/* 正文宽度用可注册的自定义属性，目录收起时 46/50rem → 52rem 才能参与过渡 */
+@property --measure {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 46rem;
+}
+
 /* ==========================================================================
    文章区外壳
    文章索引、分类页与文章页共用：左边是常驻的导航树，右边是正文。
@@ -13,6 +20,18 @@
 /* 网格子项默认 min-width: auto，一段长代码或一个宽表格就能把主列撑破 */
 .docs__main {
   min-width: 0;
+  width: 100%;
+  max-width: var(--width-docs);
+  margin-inline: auto;
+  /* 文章页的列按「正文区实际宽度」重排，而不是按视口断点。
+     左栏收起时容器变宽，容器查询会自动触发 */
+  container-type: inline-size;
+  container-name: docs-main;
+  transition: max-width var(--dur) var(--ease-out);
+}
+
+html[data-nav='collapsed'] .docs__main {
+  max-width: var(--width-docs-main);
 }
 
 /* 文档正文的阅读宽度。左栏与正文都靠左排 —— 这份手册的重心在左上，
@@ -108,6 +127,26 @@
   list-style: none;
 }
 
+/* 展开/收起用 0fr → 1fr 的网格行高过渡，不依赖 JS 量高度。
+   内层必须 min-height: 0 + overflow: hidden，否则 0fr 时内容仍参与撑高 */
+.docs-nav__collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--dur) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.docs-nav__collapse[data-expanded='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.docs-nav__collapse > .docs-nav__list {
+  min-height: 0;
+  overflow: hidden;
+}
+
 /* ---- 索引页 / 分类页的链接列表 ------------------------------------------- */
 
 .doc-section + .doc-section {
@@ -183,6 +222,8 @@
     grid-template-columns: var(--width-nav) minmax(0, 1fr);
     column-gap: var(--sp-6);
     align-items: start;
+    transition: grid-template-columns var(--dur) var(--ease-out),
+      column-gap var(--dur) var(--ease-out);
   }
 
   .docs-nav {
@@ -194,21 +235,27 @@
     margin-bottom: 0;
   }
 
-  /* 收起：整列还给正文，开关缩到左上角悬浮 —— 否则收起来就再也打不开了。
-     状态读的是 <html data-nav>：外壳在 layout 里、开关在组件里，中间隔着组件
-     边界，只有写在 <html> 上的属性是两边都够得着的 */
+  /* 收起：轨道过渡到 0，导航本体留在网格里；只让开关脱离到左上角。
+     不把整个 .docs-nav 改成 fixed —— 那会让导航在过渡开始的瞬间跳走，
+     列宽动画也就白做了 */
   html[data-nav='collapsed'] .docs {
-    grid-template-columns: minmax(0, var(--width-docs-main));
-    justify-content: center;
+    grid-template-columns: 0px minmax(0, 1fr);
+    column-gap: 0;
   }
 
   html[data-nav='collapsed'] .docs-nav {
+    position: static;
+    width: 0;
+    min-width: 0;
+    max-height: none;
+    overflow: visible;
+  }
+
+  html[data-nav='collapsed'] .docs-nav > .collapse-toggle {
     position: fixed;
     top: calc(var(--header-h) + var(--sp-5));
     left: var(--sp-4);
     z-index: 20;
-    max-height: none;
-    overflow: visible;
   }
 
   html[data-nav='collapsed'] .docs-nav__tree {
@@ -218,71 +265,113 @@
 
 /* ==========================================================================
    文章页的列
-   --toc-cols 决定摆几列，轨道在容器里居中 —— 收起目录后正文要回到中间，
-   而不是缩成一列继续贴着左边。
-   目录"排不排得下"的条件是"左栏收起" 或 "视口 ≥1400"，一个或的关系，
-   而两者跨了不同的断点；重复整套声明去表达这个或，改一处就会漏另一处，
-   所以断点只给 --toc-cols / --toc-display 赋值，布局只写一遍。
+
+   目录排不排得下，取决于「正文区实际宽度」，不是视口宽度：
+   .docs__main 是容器，左栏收起、正文区变宽时容器查询会重新触发。
+   正文宽度用 --measure 控制，宽容器才放宽到 50rem，避免行宽失控。
    ========================================================================== */
 
 .article {
-  --toc-cols: minmax(0, var(--width-text));
-  --toc-display: none;
+  --measure: var(--width-text);
   display: grid;
-  grid-template-columns: var(--toc-cols);
+  /* 始终保留两条轨道（目录收起时第二条为 0），轨道数量和函数一致，
+     收起/展开才能插值过渡；不要在两套不同列数的模板之间切 */
+  grid-template-columns: minmax(0, var(--measure)) 0px;
+  grid-template-areas: 'main toc';
   justify-content: center;
-  column-gap: var(--sp-6);
+  column-gap: 0;
   align-items: start;
+  max-width: calc(var(--measure) + var(--width-toc) + var(--sp-6));
+  margin-inline: auto;
+  transition: grid-template-columns var(--dur) var(--ease-out),
+    column-gap var(--dur) var(--ease-out),
+    padding-right var(--dur) var(--ease-out),
+    --measure var(--dur) var(--ease-out);
 }
 
-/* 行号必须显式写：只写列号的话，main 的列号比游标小，
-   自动布局会按规范把行号 +1，两列就被拆成两行 */
 .article__main {
-  grid-column: 1;
-  grid-row: 1;
+  grid-area: main;
+  width: 100%;
+  max-width: var(--measure);
+  margin-inline: auto;
+  min-width: 0;
 }
 
 .article .toc {
-  grid-column: 2;
-  grid-row: 1;
-  display: var(--toc-display);
+  grid-area: toc;
+  display: none;
 }
 
-@media (min-width: 1120px) {
-  /* 左栏收起，主列拿回整幅宽度（--width-docs-main 按 46 + 15rem 定的），
-     1120 就容得下正文 + 目录 */
-  html[data-nav='collapsed'] .article--with-toc {
-    --toc-cols: minmax(0, var(--width-text)) minmax(var(--width-toc), 1fr);
-    --toc-display: block;
+/* 容器够宽才把目录放到右侧。63.5rem 是正文 46rem + 目录 15rem + 间距的下限。
+   目录固定在视口右侧，正文在左侧留出 padding，不再和目录共用居中的网格 */
+@container docs-main (min-width: 63.5rem) {
+  .article--with-toc {
+    grid-template-columns: minmax(0, var(--measure));
+    grid-template-areas: 'main';
+    max-width: none;
+    padding-right: calc(var(--width-toc) + var(--sp-5) + var(--sp-4));
   }
 
-  .article .toc {
-    position: sticky;
-    top: calc(var(--header-h) + var(--sp-5));
-    max-height: calc(100vh - var(--header-h) - var(--sp-8));
-    overflow-y: auto;
+  .article--with-toc .article__main {
+    max-width: var(--measure);
   }
 
-  /* 手动收起目录：整列还给正文，目录缩成右上角一个悬浮按钮。
-     放在最后，压过上面按宽度算出来的 --toc-cols */
-  .article:has(.collapse-toggle[aria-expanded='false']) {
-    grid-template-columns: minmax(0, var(--width-text));
-  }
-
-  .article:has(.collapse-toggle[aria-expanded='false']) .toc {
+  .article--with-toc .toc {
     display: block;
     position: fixed;
     top: calc(var(--header-h) + var(--sp-5));
     right: var(--sp-5);
-    max-height: none;
-    overflow: visible;
+    width: var(--width-toc);
+    max-height: calc(100vh - var(--header-h) - var(--sp-8));
+    overflow-y: auto;
+    z-index: 20;
   }
 }
 
-@media (min-width: 1400px) {
-  /* 左栏展开时它先吃掉 17rem，要这么宽才排得下三栏 */
-  .article--with-toc {
-    --toc-cols: minmax(0, var(--width-text)) minmax(var(--width-toc), 1fr);
-    --toc-display: block;
+/* 只有非常宽的容器（通常是左栏收起后）才放宽行宽 */
+@container docs-main (min-width: 78rem) {
+  .article {
+    --measure: 50rem;
+  }
+}
+
+/* 手动收起目录：目录轨道过渡到 0，腾出的宽度让正文变宽，目录缩成悬浮按钮 */
+@container docs-main (min-width: 63.5rem) {
+  .article--with-toc:has(.toc__toggle[aria-expanded='false']) {
+    --measure: 52rem;
+    grid-template-columns: minmax(0, var(--measure));
+    grid-template-areas: 'main';
+    padding-right: 0;
+  }
+
+  .article--with-toc:has(.toc__toggle[aria-expanded='false']) .toc {
+    display: block;
+    position: fixed;
+    top: calc(var(--header-h) + var(--sp-5));
+    right: 0;
+    bottom: var(--sp-5);
+    width: 2rem;
+    padding-left: 0;
+    max-height: none;
+    overflow: visible;
+    z-index: 20;
+  }
+
+  /* 收起后竖线立在窄条正中，箭头挂在线上 */
+  .article--with-toc:has(.toc__toggle[aria-expanded='false']) .toc::before {
+    left: 50%;
+  }
+
+  .article--with-toc:has(.toc__toggle[aria-expanded='false']) .toc__toggle {
+    display: flex;
+    margin: 0 auto;
+  }
+}
+
+/* 左右栏都收起后，两侧空白再让出一点：正文从 52rem 放到 56rem。
+   只认 html[data-nav] + 目录 aria 两个状态同时成立，单收一边不变 */
+@container docs-main (min-width: 70rem) {
+  html[data-nav='collapsed'] .article--with-toc:has(.toc__toggle[aria-expanded='false']) {
+    --measure: 56rem;
   }
 }
