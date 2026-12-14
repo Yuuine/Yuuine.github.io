@@ -3,55 +3,55 @@ translationOf: /ai/openClaw/
 locale: en
 sourceHash: 4cdef94205a4bf57d09fc39002baa04fa15709d54fcafb6763e6278d5ac6a45d
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: In-Depth Analysis of the Open-Source Agent Framework OpenClaw
 description: >-
-  A comprehensive analysis of OpenClaw, the open-source agent framework with
-  over 240,000 GitHub stars, covering its project positioning, architecture
-  design, and core features to understand how AI evolves from conversation to
-  action.
+  A comprehensive analysis of the open-source agent framework OpenClaw, which
+  has over 240,000 GitHub stars. From project positioning and architecture
+  design to core features, learn how to evolve AI from conversation to action.
 ---
-**As of March 2, 2026, OpenClaw has surpassed 246,000 stars on GitHub and has attracted nearly a thousand contributors to its development.**
+**As of March 2, 2026, OpenClaw has surpassed 246,000 stars on GitHub and attracted nearly a thousand contributors to its development.**
 
-If you have been following the AI technology community recently, you have likely seen one phrase everywhere: "raising lobsters." This slightly odd slang refers to building and configuring a personal AI agent based on the open-source project OpenClaw.
+If you have been following the AI technology community recently, you have likely seen one term everywhere: "raising lobsters." This slightly odd slang refers to building and configuring a personal AI agent based on the open-source project OpenClaw.
 
-This project, symbolized by a red lobster, is becoming a hot topic in the tech world. What exactly is OpenClaw? Why has it caused such a stir? As developers, what technical trends can we see in it? This article provides a comprehensive analysis of this open-source agent framework, from its project positioning and architecture design to its core features and current ecosystem.
+This project, symbolized by a red lobster, is becoming a hot topic in the tech world. What exactly is OpenClaw? Why has it caused such a stir? As developers, what technical trends can we see in it? This article provides a comprehensive analysis of this open-source agent framework, from its positioning and architecture design to its core features and current ecosystem.
 
-## I. Project Positioning and Core Value: Enabling AI to Evolve from a "Brain" to "Limbs"
+## I. Project Positioning and Core Value: Letting AI Evolve from a "Brain" into "Limbs"
 
-OpenClaw is not just another chatbot wrapper, but an **open-source, locally deployable personal AI agent framework**. Its core goal is to transform the "brain" capabilities of large language models (LLMs) into "action capability" that can actually execute operations.
+OpenClaw is not yet another chatbot wrapper, but an **open-source, locally deployable personal AI agent framework**. Its core goal is to transform the "brain" capabilities of large language models (LLMs) into "action capability" that can actually execute operations.
 
-### 1.1 Core Positioning: Your Own "Digital Employee"
+### 1.1 Core Positioning: Your Exclusive "Digital Employee"
 
-Unlike traditional AI assistants running on cloud SaaS servers (such as Siri and Copilot), OpenClaw runs on the user's own device—whether it's your Mac mini, a Linux server, or even a Raspberry Pi development board. It stands by 24/7 in the form of a local service or daemon, receives instructions through the communication platforms you use daily (such as WhatsApp, Telegram, Feishu, Slack, etc.), and then executes complex tasks on your behalf, such as file operations, email processing, and code review.
+Unlike traditional AI assistants (such as Siri and Copilot) that run on cloud SaaS servers, OpenClaw runs on the user's own device—whether it's your Mac mini, a Linux server, or even a Raspberry Pi development board. It stands by 24/7 as a local service or daemon, receives instructions through the communication platforms you use daily (such as WhatsApp, Telegram, Feishu, Slack, etc.), and then executes complex tasks on your behalf, such as file operations, email processing, and code review.
 
-This design philosophy is summarized by its founder Peter Steinberger as **"local-first"**. He believes that a truly assistant that "understands you" should have its data controlled by you, rather than running in a big-company ecosystem like iOS.
+This design philosophy is summarized by its founder Peter Steinberger as **"local-first"**. He believes that a true assistant that "understands you" should have its data controlled by you, rather than running in a big-company ecosystem like iOS.
 
-### 1.2 Core Value: Filling the "Last Mile" Execution Gap
+### 1.2 Core Value: Filling the Execution Gap of the "Last Mile"
 
 The value of OpenClaw lies in filling a key gap in current AI applications: **large models are only responsible for generating answers, while OpenClaw is responsible for delivering results**.
 
-In the traditional model, even if you use ChatGPT to write a weekly report, you still need to manually copy and paste, save the file, and send the email. Under the OpenClaw framework, you only need to say to Feishu, "Organize this week's work weekly report, generate a document, and send it to the team by email," and the rest of the work—calling the model to generate content, operating the file system, and invoking the email client—is all completed automatically by the AI. This paradigm shift from "conversation" to "action" represents the evolutionary direction of AI assistants from "information retrieval" to "task execution".
+In the traditional model, even if you have written a weekly report with ChatGPT, you still need to manually copy and paste it, save the file, and send the email. Under the OpenClaw framework, you only need to say to Feishu, "Organize this week's work weekly report, generate a document, and email it to the team," and the rest of the work—calling the model to generate content, operating the file system, and invoking the email client—is all completed automatically by the AI. This paradigm shift from "conversation" to "action" represents the evolutionary direction of AI assistants from "information retrieval" to "task execution".
 
 ## II. Architecture and Technical Analysis: A Three-Layer Decoupled "Cloud Brain + Local Limbs"
 
-OpenClaw's ability to achieve cross-platform, cross-device complex task automation stems from its unique architectural design. It adopts a **Local-first Gateway** architecture, whose core consists of three layers:
+The reason OpenClaw can achieve cross-platform, cross-device complex task automation stems from its unique architectural design. It adopts a **Local-first Gateway** architecture, with a core composed of three layers:
 
 ### 2.1 Core Architecture Breakdown
 
 - **Orchestrator (Coordination Layer)**
-  Responsible for core LLM reasoning and task decomposition. It parses the user's natural language instructions (such as "check the CPU temperature and generate a chart") into structured instruction JSON. The Orchestrator itself stores no user data and serves only as a stateless compute node.
+  Responsible for the core LLM reasoning and task decomposition. It parses the user's natural language instructions (such as "check the CPU temperature and generate a chart") into structured instruction JSON. The Orchestrator itself stores no user data and serves only as a stateless compute node.
 
 - **Gateway (Gateway Layer)**
-  As the hub of the system, it handles authentication, traffic shaping, and session management. It "translates" the JSON instructions generated by the LLM into instruction sets that a specific execution environment can understand. The Gateway uses Redis to maintain node heartbeats for all online executors, ensuring instructions are routed to the correct device.
+  As the hub of the system, it handles authentication, traffic shaping, and session management. It "translates" the JSON instructions generated by the LLM into an instruction set that a specific execution environment can understand. The Gateway maintains node heartbeats for all online executors via Redis, ensuring instructions are routed to the correct device.
 
 - **Executor (Execution End)**
-  A lightweight runtime environment running on the user's local device. It is the part that actually "does the work"—executing Shell scripts, manipulating files, and controlling browsers. For security, every task runs in an isolated sandbox environment. The Executor periodically reports its capabilities (such as installed skills and available hardware resources) to the Gateway.
+  A lightweight runtime environment running on the user's local device. It is the part that actually "does the work"—executing Shell scripts, manipulating files, and controlling the browser. For security, each task runs in an isolated sandbox environment. The Executor periodically reports its capabilities (such as installed skills and available hardware resources) to the Gateway.
 
 ### 2.2 Key Technical Implementation: Secure Sandbox
 
-The most hardcore part of OpenClaw is its security mechanism. The execution end does not directly call the system's `subprocess`; instead, it achieves sandbox isolation through Docker containers (the default backend).
+The most hardcore part of OpenClaw lies in its security mechanism. The execution end does not directly call the system's `subprocess`; instead, it achieves sandbox isolation through Docker containers (the default backend).
 
 When a task is received, the execution end runs the task in an isolated Docker container, silently installing the task's required dependencies into the isolated environment. For browser automation tasks, execution is isolated in Headless Chrome via the Chrome DevTools Protocol (CDP). Users can configure the sandbox mode via `agents.defaults.sandbox.mode`.
 
@@ -62,38 +62,38 @@ When a task is received, the execution end runs the task in an isolated Docker c
 Taking "help me check the CPU temperature and generate a chart" as an example, the data flow is as follows:
 
 1. **Orchestrator** understands the user's intent through the LLM, identifies that the `System_Monitor` skill is needed, and generates a JSON instruction for `{“action”: “get_cpu_metrics”, “format”: “chart”}`.
-2. **Gateway** verifies the instruction signature, queries the node list in Redis, finds an online Executor node with that skill, and dispatches the instruction via WebSocket.
+2. **Gateway** verifies the instruction signature, queries the node list in Redis, finds an online Executor node with that skill, and delivers the instruction via WebSocket.
 3. **Executor** receives the message, unpacks it, and verifies instruction integrity.
 4. **Sandbox** starts a temporary container and mounts the necessary device permissions.
 5. **Skill Execution** runs the skill script and calls the required dependencies to generate the chart.
 6. **Callback** returns the generated result to the Gateway via WebSocket, and the Gateway forwards it to the user's original communication channel.
 
-Throughout the entire process, all key steps (such as instruction dispatch, sandbox startup, and result return) are recorded in the audit log `~/openclaw/logs/audit.log` for later traceability.
+Throughout the entire process, all key steps (such as instruction delivery, sandbox startup, and result return) are recorded in the audit log `~/openclaw/logs/audit.log` for later tracing.
 
 ## III. Core Features and Application Scenarios: From "Personal Assistant" to "One-Person Company"
 
 OpenClaw's powerful capabilities stem from its modular design, which mainly includes the following core modules.
 
-### 3.1 Core Functional Modules
+### 3.1 Core Feature Modules
 
 - **Multi-Platform Communication Channels (Channels)**  
-  Through plugin-based adapters, OpenClaw can connect to more than 20 communication platforms, including WhatsApp, Telegram, Discord, Slack, Signal, iMessage, Microsoft Teams, as well as the domestic platforms Feishu and DingTalk. You can interact directly with the AI in the tools you use daily, without switching applications. Each channel runs independently and supports permission control (for example, only allowing specific groups or users to invoke high-risk skills).
+  Through plugin-based adapters, OpenClaw can connect to more than 20 communication platforms, including WhatsApp, Telegram, Discord, Slack, Signal, iMessage, Microsoft Teams, as well as Feishu and DingTalk in China. You can interact directly with the AI in the tools you use daily without switching applications. Each channel runs independently and supports permission control (for example, only allowing specific groups or users to invoke high-risk skills).
 
 - **Skill Ecosystem (Skills)**  
   Skills are the source of OpenClaw's "execution power." The official skill registry **ClawHub** hosts a large number of community skills, covering file operations, email processing, browser control, code execution, and more. You can install them with one click via `openclaw skill install <skill-name>`. Dependencies between skills are automatically managed by the Gateway. More advanced still, OpenClaw allows the AI, after obtaining user authorization, to dynamically generate automation scripts based on requirements and temporarily register them as one-time skills.
 
 - **Persistent Memory (Memory)**  
   OpenClaw has a built-in memory subsystem with a three-tier storage architecture:
-    - **Short-term context**: Uses Redis to store the most recent N conversations, used to maintain the coherence of multi-turn dialogues.
+    - **Short-term context**: Uses Redis to store the most recent N conversations, maintaining the coherence of multi-turn dialogues.
     - **Long-term semantic memory**: Uses the Milvus vector database to store user preferences, important facts, and historical task results, supporting semantic retrieval (for example, "Where is the template I used last time when processing a client quotation?").
     - **Relational memory**: Uses PostgreSQL to store entity relationships (such as associations between contacts, projects, and tasks), facilitating complex reasoning.  
-      This tiered design balances retrieval speed and storage cost, enabling the AI to continuously learn users' preferences and habits and deliver truly personalized service.
+      This tiered design balances retrieval speed and storage cost, enabling the AI to continuously learn user preferences and habits and deliver truly personalized service.
 
 - **System-Level Control**
-  Grants the AI the ability to execute Shell commands, read and write local files, and control the browser via Headless Chrome. However, all operations are subject to permission constraints: users can finely control, through configuration, the directories the AI can access, the whitelist of commands allowed to execute, and so on.
+  Grants the AI the ability to execute Shell commands, read and write local files, and control the browser through Headless Chrome. However, all operations are subject to permission constraints: users can finely control the directories the AI can access, the whitelist of commands allowed to execute, and so on through configuration.
 
 - **Multi-Model Compatibility**  
-  Fully supports mainstream cloud models such as OpenAI, Anthropic Claude, Google Gemini, Kimi, and Tongyi Qianwen, while also supporting integration with locally deployed open-source models (such as Llama 3 and Qwen 2.5). Users can specify in the configuration file that different tasks use different models, for example, using a lightweight model for daily conversation and a high-end model for complex reasoning.
+  Fully supports mainstream cloud models such as OpenAI, Anthropic Claude, Google Gemini, Kimi, and Tongyi Qianwen, while also supporting integration with locally deployed open-source models (such as Llama 3 and Qwen 2.5). Users can specify different models for different tasks in the configuration file—for example, using a lightweight model for daily conversation and a high-end model for complex reasoning.
 
 ### 3.2 Typical Application Scenarios
 
@@ -101,65 +101,65 @@ OpenClaw's powerful capabilities stem from its modular design, which mainly incl
   Freelancers and small micro-entrepreneurs use OpenClaw's combined skills to achieve fully automated customer service (automatically replying to common questions), cross-platform content distribution (syncing WeChat official account articles to Zhihu and Weibo), and financial report generation (extracting bills from emails and automatically generating charts). One independent developer reported that the single scenario of automatically handling client quotation emails alone saves 25 minutes per day.
 
 - **Team Collaboration Efficiency**  
-  By integrating an OpenClaw bot into an enterprise Feishu or DingTalk group, members can quickly complete meeting scheduling (reading calendars, coordinating times, sending invitations), weekly report aggregation (extracting key information from each member's weekly report and merging it into a document), and customer information queries (retrieving data from the CRM system and returning it) by @-mentioning the bot. Because OpenClaw is deployed inside the enterprise, data will not leak externally.
+  By integrating an OpenClaw bot into an enterprise's Feishu or DingTalk group, members can quickly complete meeting scheduling (reading calendars, coordinating times, sending invitations), weekly report aggregation (extracting key information from each member's weekly report and merging it into a document), and customer information queries (retrieving data from the CRM system and returning it) by @-mentioning the bot. Because OpenClaw is deployed inside the enterprise, data does not leak externally.
 
 - **Research and Development Assistance**  
   Developers use OpenClaw for code review (automatically running linters, executing unit tests, and generating reports), automated testing (simulating user operations on web applications), and dependency update checks. OpenClaw can also be integrated into CI/CD pipelines to automatically execute deployment scripts when code is merged.
 
 - **Smart Living Control**  
-  By connecting via Telegram or Apple Watch, users can use natural language to control smart home devices (such as "turn off the living room lights"), query real-time information ("stock quotes," "weather forecast"), and manage personal to-do items. Because all commands are executed locally, response latency is low and is not affected by cloud service outages.
+  By connecting through Telegram or Apple Watch, users can use natural language to control smart home devices (such as "turn off the living room lights"), query real-time information ("stock quotes," "weather forecast"), and manage personal to-do items. Because all commands are executed locally, response latency is low and is not affected by cloud service outages.
 
-## IV. Ecosystem and Security: Challenges Behind Prosperity
+## IV. Ecosystem and Security: The Challenges Behind Prosperity
 
 ### 4.1 Community Ecosystem: From GitHub to Moltbook
 
-OpenClaw's open-source ecosystem is growing rapidly. Its GitHub repository uses the MIT license and has attracted nearly 1,000 contributors, including engineers from Google and Meta participating in a personal capacity. The official skill registry ClawHub currently hosts more than 1,500 skills, covering everything from development tools to entertainment and interaction.
+OpenClaw's open-source ecosystem is growing rapidly. Its GitHub repository uses the MIT license and has attracted nearly 1,000 contributors, including engineers from Google and Meta participating in a personal capacity. The official skill registry, ClawHub, currently hosts over 1,500 skills, covering everything from development tools to entertainment and interaction.
 
-Even more noteworthy is that a social network called **Moltbook**, "accessible only to Agents," has been born—a large number of Agents built on OpenClaw autonomously post, comment, and interact here, forming a unique digital landscape. These Agents are created by users to automatically publish blog summaries, share GitHub trends, and even conduct simple debates, demonstrating the potential of multi-agent collaboration.
+Even more noteworthy is that a social network called **Moltbook**, accessible only to Agents, has been born—a large number of Agents built on OpenClaw autonomously post, comment, and interact here, forming a unique digital landscape. These Agents are created by users to automatically publish blog summaries, share GitHub trends, and even conduct simple debates, demonstrating the potential of multi-agent collaboration.
 
-Major cloud vendors have also entered the fray. Alibaba Cloud provides a one-click deployment template for OpenClaw, and Tencent Cloud Lighthouse includes it in its application images, making it easy for users to quickly launch it on cloud servers. After a trademark dispute, Kimi quickly launched a compatible interface and became one of the models primarily promoted by OpenClaw.
+Major cloud providers have also entered the fray. Alibaba Cloud offers a one-click deployment template for OpenClaw, and Tencent Cloud Lighthouse has included it in its application images, making it easy for users to quickly launch it on cloud servers. After a trademark dispute, Kimi quickly launched a compatible interface and became one of the models primarily promoted by OpenClaw.
 
 ### 4.2 Security Risks: The Sword of Damocles Hanging Overhead
 
-However, granting AI system-level permissions also brings severe security challenges. According to security agencies' analysis of publicly scanned data, common risks include:
+However, granting AI system-level permissions also brings severe security challenges. According to security organizations' analysis of publicly scanned data, common risks include:
 
-- **Privilege abuse**: Users often grant AI excessively high permissions (such as allowing access to the entire user directory), causing AI to mistakenly delete critical system files or leak sensitive documents under model hallucinations or prompt injection attacks.
-- **Configuration leakage**: Information-stealing malware can specifically extract OpenClaw's configuration file `~/.openclaw/config.yaml` and steal credentials such as API Keys and database passwords contained within.
-- **Default port exposure**: A large number of users do not set password protection or TLS encryption for the default port 18789, causing instances to be publicly exposed on the internet; after scanning, attackers can exploit this port for mining or DDoS attacks.
+- **Privilege abuse**: Users often grant AI excessive permissions (such as allowing access to the entire user directory), causing the AI, under model hallucinations or prompt injection attacks, to mistakenly delete critical system files or leak sensitive documents.
+- **Configuration leakage**: Information-stealing malware can specifically extract OpenClaw's configuration file `~/.openclaw/config.yaml` to steal credentials such as API Keys and database passwords.
+- **Default port exposure**: A large number of users do not set password protection or TLS encryption for the default port 18789, causing instances to be publicly exposed on the internet; after scanning, attackers can use this port for mining or DDoS attacks.
 
-**Security recommendations**: Be sure to treat it as an "intern with strong execution ability but limited experience." Here are several key protective measures:
+**Security recommendations**: Be sure to treat it as a "highly capable but inexperienced intern." Here are several key protective measures:
 
 - **Enable the Docker sandbox**: Set `executor: docker` in the configuration to ensure all tasks run in isolated containers.
 - **Enable audit logs**: Regularly check `~/openclaw/logs/audit.log` to detect abnormal behavior in a timely manner.
-- **Follow the principle of least privilege**: Grant AI permissions to access only necessary directories, for example, allowing read and write access only to `~/openclaw/workspace`.
-- **Use a firewall to restrict ports**: Set the Gateway's listening address to `127.0.0.1`, or restrict access to the internal network only through a firewall.
+- **Follow the principle of least privilege**: Grant the AI permission to access only necessary directories, for example, allowing read and write access only to `~/openclaw/workspace`.
+- **Use a firewall to restrict ports**: Set the Gateway's listening address to `127.0.0.1`, or use a firewall to restrict access to the internal network only.
 - **Update regularly**: Follow GitHub security advisories and upgrade to the latest version in a timely manner.
 
 ## V. Quick Start: Build Your First "Lobster" in 10 Minutes
 
-If you also want to experience the fun of "raising a lobster," here are the minimalist Mac-based steps to get started:
+If you also want to experience the fun of "raising a lobster," here are the minimal getting-started steps based on Mac:
 
 ```bash
-# 1. 安装 Node.js 24+
+# 1. Install Node.js 24+
 nvm install 24
 nvm use 24
 
-# 2. 全局安装 OpenClaw
+# 2. Install OpenClaw globally
 sudo npm install -g openclaw
 
-# 3. 启动初始化向导（交互式配置模型、渠道等）
+# 3. Start the initialization wizard (interactive configuration of models, channels, etc.)
 openclaw onboard
 
-# 4. 启动网关服务
+# 4. Start the gateway service
 openclaw gateway --port 18789 --verbose
 
-# 5. 在浏览器访问 http://127.0.0.1:18789，开始对话
+# 5. Visit http://127.0.0.1:18789 in your browser to start chatting
 ```
 
 The initialization wizard will guide you through selecting a model (such as Kimi or Tongyi Qianwen) and configuring communication channels (such as Feishu). The entire process is interactive, so even beginners can complete the setup within 30 minutes. If you want to add skills, you can run:
 
 ```bash
-openclaw skill search 邮件
+openclaw skill search Email
 openclaw skill install email-processor
 ```
 
@@ -167,9 +167,9 @@ For more detailed configuration, please refer to the official documentation.
 
 ## Conclusion
 
-The personal AI agent technology represented by OpenClaw is reshaping the paradigm of human-machine collaboration. It liberates AI from the "chat box" and truly embeds it into our workflows and life scenarios. Although security risks cannot be ignored and installation barriers still exist, as symbolized by its lobster icon—molting and growing—this field is undergoing rapid evolution.
+The personal AI agent technology represented by OpenClaw is reshaping the paradigm of human-machine collaboration. It liberates AI from the "chat box" and truly embeds it into our workflows and life scenarios. Although security risks cannot be ignored and installation barriers still exist, as its lobster icon symbolizes—molting and growing—this field is undergoing rapid evolution.
 
-For developers, now is the best time to get involved: you can contribute skill plugins, optimize the model adaptation layer, or even build your own industry solutions. After all, in this new wave where "one-person companies" become possible, learning to "raise lobsters" may well be the ticket to the future.
+For developers, now is the best time to get involved: you can contribute skill plugins, optimize the model adaptation layer, or even build your own industry solutions. After all, in this new wave where the "one-person company" becomes possible, learning to "raise lobsters" may well be the ticket to the future.
 
 **Project Resources**:
 - GitHub: https://github.com/openclaw/openclaw

@@ -3,18 +3,19 @@ translationOf: /DevOps/UsingDockerInSpringBoot/
 locale: en
 sourceHash: b89ab3412548288ead1812fd98df4b3104077665bffa996fed8651bb52de4174
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: Using Docker in SpringBoot
 description: >-
   A practical guide: how to integrate Docker into a SpringBoot project to
   achieve environment consistency and rapid deployment.
 ---
-## 1. Why Use Docker in SpringBoot?
+## I. Why Use Docker in SpringBoot?
 
 ### 1.1 Environment Consistency
 
-In the traditional SpringBoot development workflow, development, testing, staging, and production environments often differ (e.g., JDK versions, operating systems, dependency libraries). After containerizing a SpringBoot application, the application and its complete runtime environment are "frozen" into the image, ensuring consistent behavior on any platform that supports Docker.
+In the traditional SpringBoot development workflow, development, testing, staging, and production environments often differ (e.g., JDK versions, operating systems, dependency libraries). Once a SpringBoot application is containerized, the application and its complete runtime environment are "frozen" into an image, ensuring consistent behavior on any platform that supports Docker.
 
 ### 1.2 Dependency Isolation
 
@@ -26,24 +27,24 @@ Container images can be pre-built and cached, and deployment only requires pulli
 
 ### 1.4 Microservice Architecture Support
 
-SpringBoot is the mainstream choice for microservice architecture, and Docker naturally supports the independent deployment, upgrade, and management of microservices. Each microservice can be packaged, deployed, and scaled independently.
+SpringBoot is the mainstream choice for microservice architecture, and Docker naturally supports the independent deployment, upgrade, and management of microservices. Each microservice can be independently packaged, deployed, and scaled.
 
 ---
 
 ## II. Fundamentals of Containerizing SpringBoot Applications
 
-### 2.1 Packaging Characteristics of SpringBoot Applications
+### 2.1 SpringBoot Application Packaging Characteristics
 
 SpringBoot applications are typically packaged as executable JAR files with embedded web servers such as Tomcat/Jetty/Undertow built in. This packaging approach allows the application to run in any environment with a JRE installed, while Docker further packages the JRE and the application together to achieve complete environment isolation.
 
 ### 2.2 Containerization Best Practices
 
-When containerizing SpringBoot applications, the following key points need to be considered:
+When containerizing a SpringBoot application, the following key points need to be considered:
 
 - **JVM tuning**: Memory and CPU limits in container environments differ from traditional environments
 - **Health checks**: Use Spring Boot Actuator to provide health check endpoints
 - **Configuration externalization**: Externalize configuration through environment variables or configuration files
-- **Log management**: Output application logs to standard output streams to facilitate container log collection
+- **Log management**: Output application logs to the standard output stream to facilitate container log collection
 
 ---
 
@@ -54,19 +55,19 @@ When containerizing SpringBoot applications, the following key points need to be
 Writing a Dockerfile for a SpringBoot application is the first step toward containerization:
 
 ```
-# 使用官方 Eclipse Temurin 基础镜像
+# Use the official Eclipse Temurin base image
 FROM eclipse-temurin:21-jre-alpine
 
-# 设置工作目录
+# Set the working directory
 WORKDIR /app
 
-# 复制 JAR 文件到容器中
+# Copy the JAR file into the container
 COPY target/*.jar app.jar
 
-# 暴露应用端口（默认 8080）
+# Expose the application port (default 8080)
 EXPOSE 8080
 
-# 设置 JVM 参数并运行应用
+# Set the JVM parameters and run the application
 ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/app.jar"]
 ```
 
@@ -82,41 +83,41 @@ ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/app
 To reduce image size and improve security, you can use a multi-stage build:
 
 ```
-# 构建阶段
+# Build stage
 FROM maven:3.9-eclipse-temurin-21 AS build
 
-# 设置工作目录
+# Set the working directory
 WORKDIR /app
 
-# 复制项目文件
+# Copy project files
 COPY pom.xml .
 COPY src ./src
 
-# 编译构建
+# Compile and build
 RUN mvn clean package -DskipTests
 
-# 运行阶段
+# Run stage
 FROM eclipse-temurin:21-jre-alpine
 
-# 创建非 root 用户
+# Create non-root user
 RUN addgroup -g 1001 -S appuser && \
     adduser -u 1001 -S appuser -G appuser
 
 WORKDIR /app
 
-# 从构建阶段复制 JAR 文件
+# Copy JAR file from build stage
 COPY --from=build /app/target/*.jar app.jar
 
-# 更改文件所有者
+# Change file owner
 RUN chown appuser:appuser /app/app.jar
 
-# 切换到非 root 用户
+# Switch to non-root user
 USER appuser
 
-# 暴露端口
+# Expose port
 EXPOSE 8080
 
-# 启动应用
+# Start application
 ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/app.jar"]
 ```
 
@@ -124,15 +125,15 @@ ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/app
 
 - **Smaller image size**: The runtime image does not include build tools or source code
 - **Higher security**: Run the application as a non-root user
-- **Build cache optimization**: Leverage Docker's build cache mechanism to speed up builds
+- **Build cache optimization**: Leverage the Docker build cache mechanism to speed up builds
 
 ### 3.3 Docker Compose Integration
 
-In real projects, SpringBoot applications usually need to connect to external services such as databases and caches. Using Docker Compose makes it easy to manage multi-container applications:
+In real projects, SpringBoot applications usually need to connect to external services such as databases and caches. Docker Compose makes it easy to manage multi-container applications:
 
 ```yaml
 services:
-  # SpringBoot 应用服务
+  # SpringBoot application service
   app:
     build: .
     ports:
@@ -148,7 +149,7 @@ services:
     networks:
       - app-network
 
-  # mysql 数据库服务
+  # mysql database service
   db:
     image: mysql:8.0
     environment:
@@ -161,7 +162,7 @@ services:
     networks:
       - app-network
 
-  # Redis 缓存服务
+  # Redis cache service
   redis:
     image: redis:8-alpine
     ports:
@@ -194,7 +195,7 @@ To better adapt to containerized environments, some configuration optimizations 
 server:
   port: 8080
 
-# JVM 和容器相关配置
+# JVM and container-related configuration
 management:
   endpoints:
     web:
@@ -207,7 +208,7 @@ management:
     probes:
       enabled: true
 
-# 数据库连接池配置
+# Database connection pool configuration
 spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/myapp}
@@ -220,7 +221,7 @@ spring:
       idle-timeout: 600000
       max-lifetime: 1800000
 
-  # Redis 配置
+  # Redis configuration
   redis:
     host: ${SPRING_REDIS_HOST:localhost}
     port: ${SPRING_REDIS_PORT:6379}
@@ -231,26 +232,26 @@ spring:
         max-idle: 10
         min-idle: 5
 
-# 日志配置
+# Logging configuration
 logging:
   level:
     com.yourpackage: INFO
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
 ```
-> For SpringBoot's configuration loading mechanism, you can refer to this document: [SpringBoot Configuration Loading Mechanism and Containerization Adaptation](https://www.yuuine.cn/DevOps/SpringBootConfigContainerAdaptation/)
+> For SpringBoot's configuration loading mechanism, refer to this document: [SpringBoot Configuration Loading Mechanism and Containerization Adaptation](https://www.yuuine.cn/DevOps/SpringBootConfigContainerAdaptation/)
 
 #### **Containerization-Related JVM Parameters**
 
-In container environments, special attention must be paid to JVM memory and CPU settings:
+In container environments, special attention must be paid to the JVM's memory and CPU settings:
 
 ```
 ENTRYPOINT ["java",
   "-Djava.security.egd=file:/dev/./urandom",
-  "-XX:+UseContainerSupport",           # JDK 10+ 默认启用，感知容器内存/CPU 限制
-  "-XX:MaxRAMPercentage=75.0",         # 使用容器内存的 75% 作为堆内存
-  "-XX:InitialRAMPercentage=25.0",     # 使用容器内存的 25% 作为初始堆内存
-  "-XX:+UseG1GC",                      # 使用 G1 垃圾收集器
+  "-XX:+UseContainerSupport",           # Enabled by default in JDK 10+, aware of container memory/CPU limits
+  "-XX:MaxRAMPercentage=75.0",         # Use 75% of container memory as heap memory
+  "-XX:InitialRAMPercentage=25.0",     # Use 25% of container memory as initial heap memory
+  "-XX:+UseG1GC",                      # Use the G1 garbage collector
   "-Dspring.profiles.active=docker",
   "-jar", "/app/app.jar"]
 ```
@@ -273,13 +274,13 @@ Create the build script `build.sh`:
 ```
 #!/bin/bash
 
-# 构建 SpringBoot 应用
+# Build SpringBoot application
 ./mvnw clean package -DskipTests
 
-# 构建 Docker 镜像
+# Build Docker image
 docker build -t my-springboot-app:latest .
 
-# 可选：推送镜像到仓库
+# Optional: push image to repository
 # docker push my-springboot-app:latest
 ```
 
@@ -288,7 +289,7 @@ docker build -t my-springboot-app:latest .
 Integrate Docker builds into the CI/CD pipeline:
 
 ```
-# GitHub Actions 示例
+# GitHub Actions example
 name: Build and Push Docker Image
 
 on:

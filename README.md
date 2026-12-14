@@ -12,7 +12,8 @@ npm run build     # 构建 → 产物在 out/
 npm run preview   # 预览构建产物（发布前用这个检查）
 npm run lint      # 代码检查
 npm run translate # 本地生成/更新文章机翻（需要 API key）
-npm run i18n:check # 查译文缺失与过期，不联网
+npm run i18n:check # 查译文缺失、过期与英文代码块残留中文，不联网
+npm run test:translate # 代码块扫描与骨架校验单元测试
 ```
 
 **`dev` 和 `preview` 的区别**：`dev` 是即时编译、带热更新，写东西时用；`preview` 服务的是真实的 `out/` 产物，性能和行为跟线上完全一致。改完样式想确认最终效果，必须跑 `preview`。
@@ -90,11 +91,21 @@ sourceHash: <64 位十六进制>            # 必填：脚本生成，用于判�
 engine: deepseek-chat                  # 生成模型，便于追溯
 translatedAt: 2026-12-13               # 译文生成日期
 reviewed: false                        # 人工校对后改成 true，页面撤掉机翻横幅
+codeMode: human                        # 代码块翻译范围：none / comments / human / all
 ---
 ```
 
 译文不写 `permalink` / `date` / `categories` / `tags`，这些继承中文原文；正文从 `##` 开始。
-脚本只译散文，代码块、行内代码、公式、URL、HTML 与 Mermaid 图内标签保持原样。
+代码块按语言拆成可译单元：注释、自然语言字符串、Mermaid/纯文本图标签、Shell 命令里的中文参数会翻译；SQL 标识符只在 `all` 模式翻成 snake_case。关键字、路径、URL、命令 flag、转义和缩进保持原样，行内代码、公式、URL、HTML 标签与属性名不翻译。落盘前比较代码骨架，单元之外的代码一变就保留该单元并告警；单个单元校验失败不会拖累整个代码块。
+
+`codeMode` 控制范围：
+
+- `none`：只译散文，代码块保持原样（旧侧车的缺省行为）。
+- `comments`：只翻代码注释。
+- `human`：注释 + 人类可读字符串 + 图标签，默认。
+- `all`：在 `human` 基础上再翻 SQL 数据字符串、中文 SQL 标识符等高风险值。
+
+旧侧车没有 `codeMode` 时按 `none` 处理，`i18n:check` 仍按代码块逐字节相等校验；要回填代码翻译需要 `--retranslate` 重新生成对应译文。`codeMode` 不是 `none` 的英文侧车如果代码块仍含中文，`i18n:check` 会直接报错，避免“结构通过但代码没翻”的情况。
 
 **生成译文**
 
@@ -108,22 +119,31 @@ reviewed: false                        # 人工校对后改成 true，页面撤�
 3. 只译一篇、一种语言：
 
    ```bash
-   node scripts/translate.mjs --locale en --slug /ai/mcp/introduceMCP/
+   node scripts/translate.mjs --locale en --slug /ai/mcp/introduceMCP/ --code-mode human
    ```
 
-4. 批量补缺失（默认还会更新已过期的机翻；`reviewed: true` 的译文默认不动，`--force` 才覆盖）：
+4. 批量补缺失（默认跳过已是最新的译文，只更新已过期的机翻；`reviewed: true` 的译文默认不动，`--force` 才覆盖）：
 
    ```bash
    npm run translate
    ```
 
+   `--force` **不会**重翻已是最新的普通译文；要重新翻译已有内容，必须显式使用 `--retranslate`：
+
+   ```bash
+   node scripts/translate.mjs --retranslate --code-mode all
+   ```
+
+   `--retranslate` 与 `--missing` 互斥。只想覆盖 `reviewed: true` 的译文时用 `--force`；想整体重来用 `--retranslate`。
+
 5. 提交前检查覆盖率与过期：
 
    ```bash
    npm run i18n:check
+   npm run test:translate
    ```
 
-> npm 12 的 `npm run` 不保证把 `--` 后面的参数转给脚本。需要带 `--slug` / `--locale` / `--dry-run` 时，直接跑 `node scripts/translate.mjs ...`；`npm run translate` 不带参数，按默认规则补缺失并更新过期机翻。
+> npm 12 的 `npm run` 不保证把 `--` 后面的参数转给脚本。需要带 `--slug` / `--locale` / `--dry-run` / `--code-mode` / `--retranslate` 时，直接跑 `node scripts/translate.mjs ...`；`npm run translate` 不带参数，跳过最新译文，只补缺失并更新过期机翻。
 
 没有译文的文章页会回退到中文正文并显示提示，canonical 指中文，不会进 sitemap。
 

@@ -3,19 +3,20 @@ translationOf: /Java/collection/
 locale: en
 sourceHash: e897f4b6274d562c7c05beb5fa50316f3a40a1048b292d2d96ea95acea293d08
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: ArrayList Source Code Analysis
 description: >-
   An in-depth analysis of the Java ArrayList source code implementation,
-  covering how the dynamic array works, its expansion mechanism, and common
+  covering how the dynamic array works, its resizing mechanism, and common
   operations.
 ---
-## ArrayList Introduction
+## Introduction to ArrayList
 
-`ArrayList` is backed by an array queue, which is equivalent to a dynamic array. Compared with arrays in Java, its capacity can grow dynamically. Before adding a large number of elements, an application can use the `ensureCapacity` operation to increase the capacity of an `ArrayList` instance. This can reduce the number of incremental reallocations.
+The underlying data structure of `ArrayList` is an array queue, which is equivalent to a dynamic array. Compared with arrays in Java, its capacity can grow dynamically. Before adding a large number of elements, an application can use the `ensureCapacity` operation to increase the capacity of an `ArrayList` instance. This can reduce the number of incremental reallocations.
 
-`ArrayList` inherits from `AbstractList` and implements the `List`, `RandomAccess`, `Cloneable`, and `java.io.Serializable` interfaces.
+`ArrayList` inherits from `AbstractList` and implements the interfaces `List`, `RandomAccess`, `Cloneable`, and `java.io.Serializable`.
 
 ```java
 
@@ -25,20 +26,20 @@ public class ArrayList<E> extends AbstractList<E>
   }
 ```
 
-- `List` : Indicates that it is a list, supports operations such as adding, removing, and searching, and can be accessed by index.
+- `List` : Indicates that it is a list that supports operations such as adding, removing, and searching, and whose elements can be accessed by index.
 - `RandomAccess` : This is a marker interface indicating that the `List` collection implementing this interface supports **fast random access**. In `ArrayList`, we can quickly obtain an element object by its index, which is fast random access.
 - `Cloneable` : Indicates that it has cloning capability; the `clone()` method of `ArrayList` performs a shallow copy (the element objects themselves are not copied).
 - `Serializable` : Indicates that it can be serialized, that is, objects can be converted into byte streams for persistent storage or network transmission, which is very convenient.
 
 
-### What is the difference between ArrayList and Vector? (Just understand it)
+### What is the difference between ArrayList and Vector? (Just for understanding)
 
-- `ArrayList` is the main implementation class of `List`, uses `Object[]` for storage at the bottom, is suitable for frequent search operations, and is not thread-safe.
-- `Vector` is an old implementation class of `List`, uses `Object[]` for storage at the bottom, and is thread-safe.
+- `ArrayList` is the main implementation class of `List`, uses `Object[]` for storage at the bottom layer, is suitable for frequent search operations, and is not thread-safe.
+- `Vector` is an old implementation class of `List`, uses `Object[]` for storage at the bottom layer, and is thread-safe.
 
 ### Can ArrayList add null values?
 
-`ArrayList` can store objects of any type, including `null` values. However, it is not recommended to add `null` values to `ArrayList`. `null` values are meaningless and make the code difficult to maintain; for example, forgetting to perform a null check will cause a null pointer exception.
+`ArrayList` can store objects of any type, including `null` values. However, it is not recommended to add `null` values to `ArrayList`; `null` values are meaningless and make the code difficult to maintain. For example, forgetting to perform a null check will cause a NullPointerException.
 
 Example code:
 
@@ -57,17 +58,17 @@ Output:
 
 ### What is the difference between ArrayList and LinkedList?
 
-- **Whether thread safety is guaranteed:** `ArrayList` and `LinkedList` are both unsynchronized, that is, they do not guarantee thread safety;
-- **Underlying data structure:** `ArrayList` uses an **`Object` array** at the bottom; `LinkedList` uses a **doubly linked list** data structure at the bottom (before JDK1.6 it was a circular linked list, and JDK1.7 removed the circularity. Note the difference between a doubly linked list and a doubly circular linked list, which is introduced below!)
+- **Whether thread safety is guaranteed:** `ArrayList` and `LinkedList` are both unsynchronized, that is, they do not guarantee thread safety.
+- **Underlying data structure:** `ArrayList` uses an **`Object` array** at the bottom layer; `LinkedList` uses a **doubly linked list** data structure at the bottom layer (before JDK1.6 it was a circular linked list, and JDK1.7 removed the circularity. Note the difference between a doubly linked list and a doubly circular linked list, which is introduced below!).
 - **Whether insertion and deletion are affected by element position:**
-    - `ArrayList` uses array storage, so the time complexity of inserting and deleting elements is affected by element position. For example: when executing the `add(E e)` method, `ArrayList` by default appends the specified element to the end of this list, and in this case the time complexity is O(1). However, if an element is to be inserted or deleted at a specified position i (`add(int index, E element)`), the time complexity is O(n). This is because when performing the above operations, the i-th element and the (n-i) elements after the i-th element in the collection all need to be shifted one position backward/forward.
+    - `ArrayList` uses array storage, so the time complexity of inserting and deleting elements is affected by element position. For example: when executing the `add(E e)` method, `ArrayList` appends the specified element to the end of this list by default, and in this case the time complexity is O(1). However, if an element is to be inserted or deleted at a specified position i (`add(int index, E element)`), the time complexity is O(n). This is because when performing the above operations, the i-th element and the (n-i) elements after it in the collection all need to be shifted one position backward/forward.
     - `LinkedList` uses linked list storage, so inserting or deleting elements at the head or tail is not affected by element position (`add(E e)`, `addFirst(E e)`, `addLast(E e)`, `removeFirst()`, `removeLast()`), and the time complexity is O(1). If elements are to be inserted or deleted at a specified position `i` (`add(int index, E element)`, `remove(Object o)`, `remove(int index)`), the time complexity is O(n), because it is necessary to first move to the specified position before inserting or deleting.
 - **Whether fast random access is supported:** `LinkedList` does not support efficient random element access, while `ArrayList` (which implements the `RandomAccess` interface) does. Fast random access means quickly obtaining an element object by its index (corresponding to the `get(int index)` method).
 - **Memory space usage:** The space waste of `ArrayList` is mainly reflected in reserving a certain amount of capacity space at the end of the list, while the space cost of LinkedList is reflected in the fact that each of its elements consumes more space than ArrayList (because it needs to store the direct successor, direct predecessor, and data).
 
 ## ArrayList Core Source Code Walkthrough
 
-Here we use JDK 1.8 as an example to analyze the underlying source code of `ArrayList`.
+Here, using JDK 1.8 as an example, let's analyze the underlying source code of `ArrayList`.
 
 ```java
 public class ArrayList<E> extends AbstractList<E>
@@ -75,74 +76,74 @@ public class ArrayList<E> extends AbstractList<E>
     private static final long serialVersionUID = 8683452581122892189L;
 
     /**
-     * 默认初始容量大小
+     * Default initial capacity size
      */
     private static final int DEFAULT_CAPACITY = 10;
 
     /**
-     * 空数组（用于空实例）。
+     * Empty array (for empty instances).
      */
     private static final Object[] EMPTY_ELEMENTDATA = {};
 
-    //用于默认大小空实例的共享空数组实例。
-    //我们把它从EMPTY_ELEMENTDATA数组中区分出来，以知道在添加第一个元素时容量需要增加多少。
+    //Shared empty array instance used for default-sized empty instances.
+    //We distinguish it from the EMPTY_ELEMENTDATA array to know how much capacity needs to be increased when adding the first element.
     private static final Object[] DEFAULTCAPACITY_EMPTY_ELEMENTDATA = {};
 
     /**
-     * 保存ArrayList数据的数组
+     * Array that stores ArrayList data
      */
     transient Object[] elementData; // non-private to simplify nested class access
 
     /**
-     * ArrayList 所包含的元素个数
+     * Number of elements contained in ArrayList
      */
     private int size;
 
     /**
-     * 带初始容量参数的构造函数（用户可以在创建ArrayList对象时自己指定集合的初始大小）
+     * Constructor with an initial capacity parameter (users can specify the initial size of the collection when creating an ArrayList object)
      */
     public ArrayList(int initialCapacity) {
         if (initialCapacity > 0) {
-            //如果传入的参数大于0，创建initialCapacity大小的数组
+            //If the passed parameter is greater than 0, create an array of size initialCapacity
             this.elementData = new Object[initialCapacity];
         } else if (initialCapacity == 0) {
-            //如果传入的参数等于0，创建空数组
+            //If the passed parameter equals 0, create an empty array
             this.elementData = EMPTY_ELEMENTDATA;
         } else {
-            //其他情况，抛出异常
+            //Otherwise, throw an exception
             throw new IllegalArgumentException("Illegal Capacity: " +
                     initialCapacity);
         }
     }
 
     /**
-     * 默认无参构造函数
-     * DEFAULTCAPACITY_EMPTY_ELEMENTDATA 为0.初始化为10，也就是说初始其实是空数组 当添加第一个元素的时候数组容量才变成10
+     * Default no-argument constructor
+     * DEFAULTCAPACITY_EMPTY_ELEMENTDATA is 0. Initialized to 10, which means it is actually an empty array initially; the array capacity only becomes 10 when the first element is added
      */
     public ArrayList() {
         this.elementData = DEFAULTCAPACITY_EMPTY_ELEMENTDATA;
     }
 
     /**
-     * 构造一个包含指定集合的元素的列表，按照它们由集合的迭代器返回的顺序。
+     * Construct a list containing the elements of the specified collection, in the order they are returned by the collection's iterator.
      */
     public ArrayList(Collection<? extends E> c) {
-        //将指定集合转换为数组
+        //Convert the specified collection to an array
         elementData = c.toArray();
-        //如果elementData数组的长度不为0
+        //If the length of the elementData array is not 0
         if ((size = elementData.length) != 0) {
-            // 如果elementData不是Object类型数据（c.toArray可能返回的不是Object类型的数组所以加上下面的语句用于判断）
+            // If elementData is not Object-type data (c.toArray may not return an Object-type array, so the following statement is added for judgment)
             if (elementData.getClass() != Object[].class)
-                //将原来不是Object类型的elementData数组的内容，赋值给新的Object类型的elementData数组
+                //Assign the contents of the original non-Object-type elementData array to the new Object-type elementData array
                 elementData = Arrays.copyOf(elementData, size, Object[].class);
         } else {
-            // 其他情况，用空数组代替
+            // Otherwise, replace it with an empty array
             this.elementData = EMPTY_ELEMENTDATA;
         }
     }
 
     /**
-     * 修改这个ArrayList实例的容量是列表的当前大小。 应用程序可以使用此操作来最小化ArrayList实例的存储。
+     * Modify the capacity of this ArrayList instance to be the current size of the list. Applications can use this operation to minimize the storage of the ArrayList instance.
      */
     public void trimToSize() {
         modCount++;
@@ -152,83 +153,83 @@ public class ArrayList<E> extends AbstractList<E>
                     : Arrays.copyOf(elementData, size);
         }
     }
-//下面是ArrayList的扩容机制
-//ArrayList的扩容机制提高了性能，如果每次只扩充一个，
-//那么频繁的插入会导致频繁的拷贝，降低性能，而ArrayList的扩容机制避免了这种情况。
+//The following is the expansion mechanism of ArrayList
+//The expansion mechanism of ArrayList improves performance; if only one element is expanded each time,
+//then frequent insertions will cause frequent copying and reduce performance, while the expansion mechanism of ArrayList avoids this situation.
 
     /**
-     * 如有必要，增加此ArrayList实例的容量，以确保它至少能容纳元素的数量
+     * If necessary, increase the capacity of this ArrayList instance to ensure that it can hold at least the number of elements
      *
-     * @param minCapacity 所需的最小容量
+     * @param minCapacity the minimum required capacity
      */
     public void ensureCapacity(int minCapacity) {
-        // 如果不是默认空数组，则minExpand的值为0；
-        // 如果是默认空数组，则minExpand的值为10
+        // If it is not the default empty array, then the value of minExpand is 0;
+        // If it is the default empty array, then the value of minExpand is 10
         int minExpand = (elementData != DEFAULTCAPACITY_EMPTY_ELEMENTDATA)
-                // 如果不是默认元素表，则可以使用任意大小
+                // If it is not the default element table, any size can be used
                 ? 0
-                // 如果是默认空数组，它应该已经是默认大小
+                // If it is the default empty array, it should already be the default size
                 : DEFAULT_CAPACITY;
 
-        // 如果最小容量大于已有的最大容量
+        // If the minimum capacity is greater than the existing maximum capacity
         if (minCapacity > minExpand) {
-            // 根据需要的最小容量，确保容量足够
+            // Ensure the capacity is sufficient according to the required minimum capacity
             ensureExplicitCapacity(minCapacity);
         }
     }
 
 
-    // 根据给定的最小容量和当前数组元素来计算所需容量。
+    // Calculate the required capacity based on the given minimum capacity and the current array elements.
     private static int calculateCapacity(Object[] elementData, int minCapacity) {
-        // 如果当前数组元素为空数组（初始情况），返回默认容量和最小容量中的较大值作为所需容量
+        // If the current array element is an empty array (initial case), return the larger of the default capacity and the minimum capacity as the required capacity
         if (elementData == DEFAULTCAPACITY_EMPTY_ELEMENTDATA) {
             return Math.max(DEFAULT_CAPACITY, minCapacity);
         }
-        // 否则直接返回最小容量
+        // Otherwise, directly return the minimum capacity
         return minCapacity;
     }
 
-    // 确保内部容量达到指定的最小容量。
+    // Ensure the internal capacity reaches the specified minimum capacity.
     private void ensureCapacityInternal(int minCapacity) {
         ensureExplicitCapacity(calculateCapacity(elementData, minCapacity));
     }
 
-    //判断是否需要扩容
+    //Determine whether expansion is needed
     private void ensureExplicitCapacity(int minCapacity) {
         modCount++;
         // overflow-conscious code
         if (minCapacity - elementData.length > 0)
-            //调用grow方法进行扩容，调用此方法代表已经开始扩容了
+            //Call the grow method to perform expansion; calling this method means expansion has already started
             grow(minCapacity);
     }
 
     /**
-     * 要分配的最大数组大小
+     * The maximum array size to allocate
      */
     private static final int MAX_ARRAY_SIZE = Integer.MAX_VALUE - 8;
 
     /**
-     * ArrayList扩容的核心方法。
+     * The core method of ArrayList expansion.
      */
     private void grow(int minCapacity) {
-        // oldCapacity为旧容量，newCapacity为新容量
+        // oldCapacity is the old capacity, newCapacity is the new capacity
         int oldCapacity = elementData.length;
-        //将oldCapacity 右移一位，其效果相当于oldCapacity /2，
-        //我们知道位运算的速度远远快于整除运算，整句运算式的结果就是将新容量更新为旧容量的1.5倍，
+        //Shift oldCapacity right by one bit, which is equivalent to oldCapacity /2,
+        //We know that bitwise operations are much faster than integer division; the result of the entire expression is to update the new capacity to 1.5 times the old capacity,
         int newCapacity = oldCapacity + (oldCapacity >> 1);
-        //然后检查新容量是否大于最小需要容量，若还是小于最小需要容量，那么就把最小需要容量当作数组的新容量，
+        //Then check whether the new capacity is greater than the minimum required capacity; if it is still less than the minimum required capacity, use the minimum required capacity as the new capacity of the array,
         if (newCapacity - minCapacity < 0)
             newCapacity = minCapacity;
-        //再检查新容量是否超出了ArrayList所定义的最大容量，
-        //若超出了，则调用hugeCapacity()来比较minCapacity和 MAX_ARRAY_SIZE，
-        //如果minCapacity大于MAX_ARRAY_SIZE，则新容量则为Integer.MAX_VALUE，否则，新容量大小则为 MAX_ARRAY_SIZE。
+        //Then check whether the new capacity exceeds the maximum capacity defined by ArrayList,
+        //If it exceeds, call hugeCapacity() to compare minCapacity and MAX_ARRAY_SIZE,
+        //If minCapacity is greater than MAX_ARRAY_SIZE, the new capacity is Integer.MAX_VALUE; otherwise, the new capacity is MAX_ARRAY_SIZE.
         if (newCapacity - MAX_ARRAY_SIZE > 0)
             newCapacity = hugeCapacity(minCapacity);
         // minCapacity is usually close to size, so this is a win:
         elementData = Arrays.copyOf(elementData, newCapacity);
     }
 
-    //比较minCapacity和 MAX_ARRAY_SIZE
+    //Compare minCapacity and MAX_ARRAY_SIZE
     private static int hugeCapacity(int minCapacity) {
         if (minCapacity < 0) // overflow
             throw new OutOfMemoryError();
@@ -238,30 +239,30 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 返回此列表中的元素数。
+     * Returns the number of elements in this list.
      */
     public int size() {
         return size;
     }
 
     /**
-     * 如果此列表不包含元素，则返回 true 。
+     * Returns true if this list contains no elements.
      */
     public boolean isEmpty() {
-        //注意=和==的区别
+        //Note the difference between = and ==
         return size == 0;
     }
 
     /**
-     * 如果此列表包含指定的元素，则返回true 。
+     * Returns true if this list contains the specified element.
      */
     public boolean contains(Object o) {
-        //indexOf()方法：返回此列表中指定元素的首次出现的索引，如果此列表不包含此元素，则为-1
+        //indexOf() method: returns the index of the first occurrence of the specified element in this list, or -1 if this list does not contain the element
         return indexOf(o) >= 0;
     }
 
     /**
-     * 返回此列表中指定元素的首次出现的索引，如果此列表不包含此元素，则为-1
+     * Returns the index of the first occurrence of the specified element in this list, or -1 if this list does not contain the element
      */
     public int indexOf(Object o) {
         if (o == null) {
@@ -270,7 +271,7 @@ public class ArrayList<E> extends AbstractList<E>
                     return i;
         } else {
             for (int i = 0; i < size; i++)
-                //equals()方法比较
+                //equals() method comparison
                 if (o.equals(elementData[i]))
                     return i;
         }
@@ -278,7 +279,7 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 返回此列表中指定元素的最后一次出现的索引，如果此列表不包含元素，则返回-1。.
+     * Returns the index of the last occurrence of the specified element in this list, or -1 if this list does not contain the element..
      */
     public int lastIndexOf(Object o) {
         if (o == null) {
@@ -294,46 +295,46 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 返回此ArrayList实例的浅拷贝。 （元素本身不被复制。）
+     * Returns a shallow copy of this ArrayList instance. (The elements themselves are not copied.)
      */
     public Object clone() {
         try {
             ArrayList<?> v = (ArrayList<?>) super.clone();
-            //Arrays.copyOf功能是实现数组的复制，返回复制后的数组。参数是被复制的数组和复制的长度
+            //The Arrays.copyOf function implements array copying and returns the copied array. The parameters are the array to be copied and the copy length
             v.elementData = Arrays.copyOf(elementData, size);
             v.modCount = 0;
             return v;
         } catch (CloneNotSupportedException e) {
-            // 这不应该发生，因为我们是可以克隆的
+            // This should not happen, because we are cloneable
             throw new InternalError(e);
         }
     }
 
     /**
-     * 以正确的顺序（从第一个到最后一个元素）返回一个包含此列表中所有元素的数组。
-     * 返回的数组将是“安全的”，因为该列表不保留对它的引用。
-     * （换句话说，这个方法必须分配一个新的数组）。
-     * 因此，调用者可以自由地修改返回的数组结构。
-     * 注意：如果元素是引用类型，修改元素的内容会影响到原列表中的对象。
-     * 此方法充当基于数组和基于集合的API之间的桥梁。
+     * Returns an array containing all of the elements in this list in proper sequence (from first to last element).
+     * The returned array will be "safe" because this list keeps no reference to it.
+     * (In other words, this method must allocate a new array).
+     * Therefore, the caller is free to modify the structure of the returned array.
+     * Note: If the elements are reference types, modifying the contents of the elements will affect the objects in the original list.
+     * This method acts as a bridge between array-based and collection-based APIs.
      */
     public Object[] toArray() {
         return Arrays.copyOf(elementData, size);
     }
 
     /**
-     * 以正确的顺序返回一个包含此列表中所有元素的数组（从第一个到最后一个元素）;
-     * 返回的数组的运行时类型是指定数组的运行时类型。 如果列表适合指定的数组，则返回其中。
-     * 否则，将为指定数组的运行时类型和此列表的大小分配一个新数组。
-     * 如果列表适用于指定的数组，其余空间（即数组的列表数量多于此元素），则紧跟在集合结束后的数组中的元素设置为null 。
-     * （这仅在调用者知道列表不包含任何空元素的情况下才能确定列表的长度。）
+     * Returns an array containing all of the elements in this list in proper sequence (from first to last element);
+     * The runtime type of the returned array is that of the specified array. If the list fits in the specified array, it is returned therein.
+     * Otherwise, a new array is allocated with the runtime type of the specified array and the size of this list.
+     * If the list fits in the specified array with room to spare (i.e., the array has more elements than the list), the element in the array immediately following the end of the collection is set to null.
+     * (This is useful only in determining the length of the list if the caller knows that the list does not contain any null elements.)
      */
     @SuppressWarnings("unchecked")
     public <T> T[] toArray(T[] a) {
         if (a.length < size)
-            // 新建一个运行时类型的数组，但是ArrayList数组的内容
+            // Create a new array of the runtime type, but with the contents of the ArrayList array
             return (T[]) Arrays.copyOf(elementData, size, a.getClass());
-        //调用System提供的arraycopy()方法实现数组之间的复制
+        //Call the arraycopy() method provided by System to implement copying between arrays
         System.arraycopy(elementData, 0, a, 0, size);
         if (a.length > size)
             a[size] = null;
@@ -348,7 +349,7 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 返回此列表中指定位置的元素。
+     * Returns the element at the specified position in this list.
      */
     public E get(int index) {
         rangeCheck(index);
@@ -357,38 +358,38 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 用指定的元素替换此列表中指定位置的元素。
+     * Replaces the element at the specified position in this list with the specified element.
      */
     public E set(int index, E element) {
-        //对index进行界限检查
+        //Check the index for bounds
         rangeCheck(index);
 
         E oldValue = elementData(index);
         elementData[index] = element;
-        //返回原来在这个位置的元素
+        //Return the element originally at this position
         return oldValue;
     }
 
     /**
-     * 将指定的元素追加到此列表的末尾。
+     * Appends the specified element to the end of this list.
      */
     public boolean add(E e) {
         ensureCapacityInternal(size + 1);  // Increments modCount!!
-        //这里看到ArrayList添加元素的实质就相当于为数组赋值
+        //Here you can see that adding an element to ArrayList is essentially equivalent to assigning a value to the array
         elementData[size++] = e;
         return true;
     }
 
     /**
-     * 在此列表中的指定位置插入指定的元素。
-     * 先调用 rangeCheckForAdd 对index进行界限检查；然后调用 ensureCapacityInternal 方法保证capacity足够大；
-     * 再将从index开始之后的所有成员后移一个位置；将element插入index位置；最后size加1。
+     * Inserts the specified element at the specified position in this list.
+     * First call rangeCheckForAdd to perform a bounds check on index; then call the ensureCapacityInternal method to ensure capacity is large enough;
+     * Then shift all members starting from index one position to the right; insert element at the index position; finally increment size by 1.
      */
     public void add(int index, E element) {
         rangeCheckForAdd(index);
 
         ensureCapacityInternal(size + 1);  // Increments modCount!!
-        //arraycopy()这个实现数组之间复制的方法一定要看一下，下面就用到了arraycopy()方法实现数组自己复制自己
+        //Be sure to look at arraycopy(), the method that implements copying between arrays; below, the arraycopy() method is used to make an array copy itself
         System.arraycopy(elementData, index, elementData, index + 1,
                 size - index);
         elementData[index] = element;
@@ -396,7 +397,7 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 删除该列表中指定位置的元素。 将任何后续元素移动到左侧（从其索引中减去一个元素）。
+     * Removes the element at the specified position in this list. Shifts any subsequent elements to the left (subtracts one from their indices).
      */
     public E remove(int index) {
         rangeCheck(index);
@@ -409,13 +410,13 @@ public class ArrayList<E> extends AbstractList<E>
             System.arraycopy(elementData, index + 1, elementData, index,
                     numMoved);
         elementData[--size] = null; // clear to let GC do its work
-        //从列表中删除的元素
+        //The element removed from the list
         return oldValue;
     }
 
     /**
-     * 从列表中删除指定元素的第一个出现（如果存在）。 如果列表不包含该元素，则它不会更改。
-     * 返回true，如果此列表包含指定的元素
+     * Removes the first occurrence of the specified element from this list, if it is present. If the list does not contain the element, it is unchanged.
+     * Returns true if this list contains the specified element
      */
     public boolean remove(Object o) {
         if (o == null) {
@@ -435,7 +436,7 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /*
-     * 该方法为私有的移除方法，跳过了边界检查，并且不返回被移除的值。
+     * This method is a private removal method that skips bounds checking and does not return the removed value.
      */
     private void fastRemove(int index) {
         modCount++;
@@ -443,16 +444,16 @@ public class ArrayList<E> extends AbstractList<E>
         if (numMoved > 0)
             System.arraycopy(elementData, index + 1, elementData, index,
                     numMoved);
-        elementData[--size] = null; // 在移除元素后，将该位置的元素设为 null，以便垃圾回收器（GC）能够回收该元素。
+        elementData[--size] = null; // After removing the element, set the element at that position to null so that the garbage collector (GC) can reclaim the element.
     }
 
     /**
-     * 从列表中删除所有元素。
+     * Removes all of the elements from this list.
      */
     public void clear() {
         modCount++;
 
-        // 把数组中所有的元素的值设为null
+        // Set the values of all elements in the array to null
         for (int i = 0; i < size; i++)
             elementData[i] = null;
 
@@ -460,7 +461,7 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 按指定集合的Iterator返回的顺序将指定集合中的所有元素追加到此列表的末尾。
+     * Appends all of the elements in the specified collection to the end of this list, in the order that they are returned by the specified collection's Iterator.
      */
     public boolean addAll(Collection<? extends E> c) {
         Object[] a = c.toArray();
@@ -472,7 +473,7 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 将指定集合中的所有元素插入到此列表中，从指定的位置开始。
+     * Inserts all of the elements in the specified collection into this list, starting at the specified position.
      */
     public boolean addAll(int index, Collection<? extends E> c) {
         rangeCheckForAdd(index);
@@ -492,8 +493,8 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 从此列表中删除所有索引为fromIndex （含）和toIndex之间的元素。
-     * 将任何后续元素移动到左侧（减少其索引）。
+     * Removes from this list all of the elements whose index is between fromIndex, inclusive, and toIndex, exclusive.
+     * Shifts any subsequent elements to the left (reduces their index).
      */
     protected void removeRange(int fromIndex, int toIndex) {
         modCount++;
@@ -510,7 +511,7 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 检查给定的索引是否在范围内。
+     * Checks if the given index is in range.
      */
     private void rangeCheck(int index) {
         if (index >= size)
@@ -518,7 +519,7 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * add和addAll使用的rangeCheck的一个版本
+     * A version of rangeCheck used by add and addAll
      */
     private void rangeCheckForAdd(int index) {
         if (index > size || index < 0)
@@ -526,24 +527,24 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 返回IndexOutOfBoundsException细节信息
+     * Returns IndexOutOfBoundsException detail message
      */
     private String outOfBoundsMsg(int index) {
         return "Index: " + index + ", Size: " + size;
     }
 
     /**
-     * 从此列表中删除指定集合中包含的所有元素。
+     * Removes from this list all of its elements that are contained in the specified collection.
      */
     public boolean removeAll(Collection<?> c) {
         Objects.requireNonNull(c);
-        //如果此列表被修改则返回true
+        //Returns true if this list is modified
         return batchRemove(c, false);
     }
 
     /**
-     * 仅保留此列表中包含在指定集合中的元素。
-     * 换句话说，从此列表中删除其中不包含在指定集合中的所有元素。
+     * Retains only the elements in this list that are contained in the specified collection.
+     * In other words, removes from this list all of its elements that are not contained in the specified collection.
      */
     public boolean retainAll(Collection<?> c) {
         Objects.requireNonNull(c);
@@ -552,9 +553,9 @@ public class ArrayList<E> extends AbstractList<E>
 
 
     /**
-     * 从列表中的指定位置开始，返回列表中的元素（按正确顺序）的列表迭代器。
-     * 指定的索引表示初始调用将返回的第一个元素为next 。 初始调用previous将返回指定索引减1的元素。
-     * 返回的列表迭代器是fail-fast 。
+     * Returns a list iterator over the elements in this list (in proper sequence), starting at the specified position in the list.
+     * The specified index indicates the first element that would be returned by an initial call to next. An initial call to previous would return the element with the specified index minus one.
+     * The returned list iterator is fail-fast.
      */
     public ListIterator<E> listIterator(int index) {
         if (index < 0 || index > size)
@@ -563,64 +564,64 @@ public class ArrayList<E> extends AbstractList<E>
     }
 
     /**
-     * 返回列表中的列表迭代器（按适当的顺序）。
-     * 返回的列表迭代器是fail-fast 。
+     * Returns a list iterator over the elements in this list (in proper sequence).
+     * The returned list iterator is fail-fast.
      */
     public ListIterator<E> listIterator() {
         return new ListItr(0);
     }
 
     /**
-     * 以正确的顺序返回该列表中的元素的迭代器。
-     * 返回的迭代器是fail-fast 。
+     * Returns an iterator over the elements in this list in proper sequence.
+     * The returned iterator is fail-fast.
      */
     public Iterator<E> iterator() {
         return new Itr();
     }
 ```
 
-No content was provided between the `` and `` tags, so there is nothing to translate. Please send the Simplified Chinese Markdown section you want translated.
+I'm ready to translate, but the content between the `` and `` tags is empty, so there's nothing to translate. Please provide the Simplified Chinese Markdown you'd like me to translate.
 
 ## Analysis of ArrayList Expansion Mechanism
 
 ### Starting with ArrayList's Constructors
 
-ArrayList can be initialized in three ways. The source code of the constructors is as follows (JDK8):
+ArrayList can be initialized in three ways. The constructor source code is as follows (JDK8):
 
 ```java
 /**
- * 默认初始容量大小
+ * Default initial capacity size
  */
 private static final int DEFAULT_CAPACITY = 10;
 
 private static final Object[] DEFAULTCAPACITY_EMPTY_ELEMENTDATA = {};
 
 /**
- * 默认构造函数，使用初始容量10构造一个空列表(无参数构造)
+ * Default constructor, constructs an empty list with an initial capacity of 10 (no-argument constructor)
  */
 public ArrayList() {
     this.elementData = DEFAULTCAPACITY_EMPTY_ELEMENTDATA;
 }
 
 /**
- * 带初始容量参数的构造函数。（用户自己指定容量）
+ * Constructor with an initial capacity parameter. (The user specifies the capacity)
  */
 public ArrayList(int initialCapacity) {
-    if (initialCapacity > 0) {//初始容量大于0
-        //创建initialCapacity大小的数组
+    if (initialCapacity > 0) {//Initial capacity greater than 0
+        //Create an array of size initialCapacity
         this.elementData = new Object[initialCapacity];
-    } else if (initialCapacity == 0) {//初始容量等于0
-        //创建空数组
+    } else if (initialCapacity == 0) {//Initial capacity equal to 0
+        //Create an empty array
         this.elementData = EMPTY_ELEMENTDATA;
-    } else {//初始容量小于0，抛出异常
+    } else {//Initial capacity less than 0, throw an exception
         throw new IllegalArgumentException("Illegal Capacity: " + initialCapacity);
     }
 }
 
 
 /**
- *构造包含指定collection元素的列表，这些元素利用该集合的迭代器按顺序返回
- *如果指定的集合为null，throws NullPointerException。
+ *Constructs a list containing the elements of the specified collection, which are returned in order by the collection's iterator
+ *If the specified collection is null, throws NullPointerException.
  */
 public ArrayList(Collection<? extends E> c) {
     elementData = c.toArray();
@@ -635,9 +636,9 @@ public ArrayList(Collection<? extends E> c) {
 }
 ```
 
-Careful readers will surely notice: **When an `ArrayList` is created with the no-argument constructor, what is actually initialized and assigned is an empty array. Capacity is only truly allocated when elements are actually added to the array. That is, when the first element is added to the array, the array capacity is expanded to 10.** We will cover this point below when we analyze the expansion of `ArrayList`!
+Careful readers will surely notice: **When an `ArrayList` is created with the no-argument constructor, what is actually initialized and assigned is an empty array. Capacity is only truly allocated when elements are actually added to the array. That is, when the first element is added to the array, the array capacity is expanded to 10.** We will cover this point below when we analyze `ArrayList` expansion!
 
-> Supplement: In JDK6, when a no-argument-constructed `ArrayList` object is created with new, an `Object[]` array `elementData` of length 10 is created directly.
+> Supplement: In JDK6, when a no-argument `ArrayList` object is created with `new`, an `Object[]` array `elementData` with length 10 is directly created.
 
 ### Analyzing the ArrayList Expansion Mechanism Step by Step
 
@@ -647,12 +648,12 @@ Here we analyze using an `ArrayList` created with the no-argument constructor as
 
 ```java
 /**
-* 将指定的元素追加到此列表的末尾。
+* Appends the specified element to the end of this list.
 */
 public boolean add(E e) {
-    // 加元素之前，先调用ensureCapacityInternal方法
+    // Before adding an element, first call the ensureCapacityInternal method
     ensureCapacityInternal(size + 1);  // Increments modCount!!
-    // 这里看到ArrayList添加元素的实质就相当于为数组赋值
+    // Here you can see that adding an element to ArrayList is essentially equivalent to assigning a value to the array
     elementData[size++] = e;
     return true;
 }
@@ -663,17 +664,17 @@ public boolean add(E e) {
 The source code of the `ensureCapacityInternal` method is as follows:
 
 ```java
-// 根据给定的最小容量和当前数组元素来计算所需容量。
+// Calculate the required capacity based on the given minimum capacity and the current array elements.
 private static int calculateCapacity(Object[] elementData, int minCapacity) {
-    // 如果当前数组元素为空数组（初始情况），返回默认容量和最小容量中的较大值作为所需容量
+    // If the current array element is an empty array (initial case), return the larger of the default capacity and the minimum capacity as the required capacity
     if (elementData == DEFAULTCAPACITY_EMPTY_ELEMENTDATA) {
         return Math.max(DEFAULT_CAPACITY, minCapacity);
     }
-    // 否则直接返回最小容量
+    // Otherwise, directly return the minimum capacity
     return minCapacity;
 }
 
-// 确保内部容量达到指定的最小容量。
+// Ensure the internal capacity reaches the specified minimum capacity.
 private void ensureCapacityInternal(int minCapacity) {
     ensureExplicitCapacity(calculateCapacity(elementData, minCapacity));
 }
@@ -682,48 +683,48 @@ private void ensureCapacityInternal(int minCapacity) {
 The `ensureCapacityInternal` method is very simple; internally it directly calls the `ensureExplicitCapacity` method:
 
 ```java
-//判断是否需要扩容
+//Determine whether expansion is needed
 private void ensureExplicitCapacity(int minCapacity) {
     modCount++;
-    //判断当前数组容量是否足以存储minCapacity个元素
+    //Determine whether the current array capacity is sufficient to store minCapacity elements
     if (minCapacity - elementData.length > 0)
-        //调用grow方法进行扩容
+        //Call the grow method to expand the capacity
         grow(minCapacity);
 }
 ```
 
 Let's analyze it carefully:
 
-- When we `add` the 1st element into the `ArrayList`, `elementData.length` is 0 (because it is still an empty list). Because the `ensureCapacityInternal()` method has been executed, `minCapacity` is now 10. At this point, `minCapacity - elementData.length > 0` holds, so it enters the `grow(minCapacity)` method.
-- When `add` the 2nd element, `minCapacity` is 2. At this point `elementData.length`(容量) has already been expanded to `10` after adding the first element. At this point, `minCapacity - elementData.length > 0` does not hold, so it will not enter (execute) the `grow(minCapacity)` method.
-- When adding the 3rd, 4th ... up to the 10th element, the grow method is still not executed, and the array capacity remains 10.
+- When we `add` the 1st element into the `ArrayList`, `elementData.length` is 0 (because it is still an empty list). Because the `ensureCapacityInternal()` method has been executed, `minCapacity` is now 10. At this point, `minCapacity - elementData.length > 0` holds, so the `grow(minCapacity)` method is entered.
+- When `add` the 2nd element, `minCapacity` is 2. At this point `elementData.length`(容量) has already been expanded to `10` after adding the first element. At this point, `minCapacity - elementData.length > 0` does not hold, so the `grow(minCapacity)` method will not be entered (executed).
+- When adding the 3rd, 4th ... up to the 10th element, the grow method is still not executed, and the array capacity is 10.
 
-Until the 11th element is added, `minCapacity` (which is 11) is greater than `elementData.length` (which is 10). It enters the `grow` method to perform expansion.
+Until the 11th element is added, `minCapacity` (which is 11) is greater than `elementData.length` (which is 10). The `grow` method is entered to perform expansion.
 
 #### grow Method
 
 ```java
 /**
- * 要分配的最大数组大小
+ * The maximum array size to allocate
  */
 private static final int MAX_ARRAY_SIZE = Integer.MAX_VALUE - 8;
 
 /**
- * ArrayList扩容的核心方法。
+ * The core method of ArrayList expansion.
  */
 private void grow(int minCapacity) {
-    // oldCapacity为旧容量，newCapacity为新容量
+    // oldCapacity is the old capacity, newCapacity is the new capacity
     int oldCapacity = elementData.length;
-    // 将oldCapacity 右移一位，其效果相当于oldCapacity /2，
-    // 我们知道位运算的速度远远快于整除运算，整句运算式的结果就是将新容量更新为旧容量的1.5倍，
+    // Shift oldCapacity right by one bit, which is equivalent to oldCapacity /2,
+    // We know that bitwise operations are much faster than integer division; the result of the entire expression is to update the new capacity to 1.5 times the old capacity,
     int newCapacity = oldCapacity + (oldCapacity >> 1);
 
-    // 然后检查新容量是否大于最小需要容量，若还是小于最小需要容量，那么就把最小需要容量当作数组的新容量，
+    // Then check whether the new capacity is greater than the minimum required capacity; if it is still less than the minimum required capacity, use the minimum required capacity as the new capacity of the array,
     if (newCapacity - minCapacity < 0)
         newCapacity = minCapacity;
 
-    // 如果新容量大于 MAX_ARRAY_SIZE,进入(执行) `hugeCapacity()` 方法来比较 minCapacity 和 MAX_ARRAY_SIZE，
-    // 如果minCapacity大于最大容量，则新容量则为`Integer.MAX_VALUE`，否则，新容量大小则为 MAX_ARRAY_SIZE 即为 `Integer.MAX_VALUE - 8`。
+    // If the new capacity is greater than MAX_ARRAY_SIZE, enter (execute) the `hugeCapacity()` method to compare minCapacity and MAX_ARRAY_SIZE,
+    // If minCapacity is greater than the maximum capacity, the new capacity is `Integer.MAX_VALUE`; otherwise, the new capacity is MAX_ARRAY_SIZE, which is `Integer.MAX_VALUE - 8`.
     if (newCapacity - MAX_ARRAY_SIZE > 0)
         newCapacity = hugeCapacity(minCapacity);
 
@@ -732,17 +733,17 @@ private void grow(int minCapacity) {
 }
 ```
 
-**`int newCapacity = oldCapacity + (oldCapacity >> 1)`, so after each expansion, the capacity of ArrayList becomes about 1.5 times the original (if oldCapacity is even, it is exactly 1.5 times; otherwise it is about 1.5 times)!** The result differs for odd and even numbers, for example: 10+10/2 = 15, 33+33/2=49. If it is odd, the decimal is dropped.
+**`int newCapacity = oldCapacity + (oldCapacity >> 1)`, so after each expansion the capacity of ArrayList becomes about 1.5 times the original (if oldCapacity is even, it is exactly 1.5 times; otherwise it is about 1.5 times)!** The result differs for odd and even values, for example: 10+10/2 = 15, 33+33/2=49. If it is odd, the decimal is discarded.
 
-> ">>" (shift operator): >>1, shifting right by one bit, is equivalent to dividing by 2; shifting right by n bits is equivalent to dividing by 2 to the nth power. Here oldCapacity is clearly shifted right by 1 bit, so it is equivalent to oldCapacity /2. For binary operations on large data, the shift operator is much faster than ordinary operators, because the program merely moves bits and does not perform calculation, thus improving efficiency and saving resources.
+> ">>" (shift operator): >>1 shifting right by one bit is equivalent to dividing by 2, and shifting right by n bits is equivalent to dividing by 2 to the nth power. Here oldCapacity is clearly shifted right by 1 bit, so it is equivalent to oldCapacity /2. For binary operations on large data, shift operators are much faster than ordinary operators, because the program only moves bits and does not calculate, thus improving efficiency and saving resources.
 
 **Let's further explore the `grow()` method through examples:**
 
-- When `add` the 1st element, `oldCapacity` is 0. After comparison, the first if condition holds, `newCapacity = minCapacity` (which is 10). But the second if condition will not hold, that is, `newCapacity` is not greater than `MAX_ARRAY_SIZE`, so it will not enter the `hugeCapacity` method. The array capacity is 10, the `add` method returns true, and size increases to 1.
-- When `add` the 11th element enters the `grow` method, `newCapacity` is 15, which is greater than `minCapacity` (which is 11), so the first if condition does not hold. The new capacity is not greater than the maximum array size, so it will not enter the `hugeCapacity` method. The array capacity is expanded to 15, the add method returns true, and size increases to 11.
+- When `add` the 1st element, `oldCapacity` is 0. After comparison, the first if condition holds, and `newCapacity = minCapacity` (which is 10). But the second if condition will not hold, that is, `newCapacity` is not greater than `MAX_ARRAY_SIZE`, so the `hugeCapacity` method will not be entered. The array capacity is 10, the `add` method returns true, and size increases to 1.
+- When `add` the 11th element and enters the `grow` method, `newCapacity` is 15, which is greater than `minCapacity` (which is 11), so the first if condition does not hold. The new capacity is not greater than the maximum array size, so the `hugeCapacity` method will not be entered. The array capacity is expanded to 15, the add method returns true, and size increases to 11.
 - And so on ...
 
-**Here is an important but easily overlooked knowledge point:**
+**Here is an important but easily overlooked point of knowledge:**
 
 - The `length` property in Java is for arrays. For example, if you declare an array and want to know the length of this array, you use the length property.
 - The `length()` method in Java is for strings. If you want to see the length of this string, you use the `length()` method.
@@ -750,15 +751,15 @@ private void grow(int minCapacity) {
 
 #### hugeCapacity() Method
 
-From the source code of the `grow()` method above, we know: if the new capacity is greater than `MAX_ARRAY_SIZE`, it enters (executes) the `hugeCapacity()` method to compare `minCapacity` and `MAX_ARRAY_SIZE`. If `minCapacity` is greater than the maximum capacity, then the new capacity is `Integer.MAX_VALUE`; otherwise, the new capacity is `MAX_ARRAY_SIZE`, that is, `Integer.MAX_VALUE - 8`.
+From the source code of the `grow()` method above, we know: if the new capacity is greater than `MAX_ARRAY_SIZE`, the `hugeCapacity()` method is entered (executed) to compare `minCapacity` and `MAX_ARRAY_SIZE`. If `minCapacity` is greater than the maximum capacity, then the new capacity is `Integer.MAX_VALUE`; otherwise, the new capacity is `MAX_ARRAY_SIZE`, that is, `Integer.MAX_VALUE - 8`.
 
 ```java
 private static int hugeCapacity(int minCapacity) {
     if (minCapacity < 0) // overflow
         throw new OutOfMemoryError();
-    // 对minCapacity和MAX_ARRAY_SIZE进行比较
-    // 若minCapacity大，将Integer.MAX_VALUE作为新数组的大小
-    // 若MAX_ARRAY_SIZE大，将MAX_ARRAY_SIZE作为新数组的大小
+    // Compare minCapacity with MAX_ARRAY_SIZE
+    // If minCapacity is larger, use Integer.MAX_VALUE as the size of the new array
+    // If MAX_ARRAY_SIZE is larger, use MAX_ARRAY_SIZE as the size of the new array
     // MAX_ARRAY_SIZE = Integer.MAX_VALUE - 8;
     return (minCapacity > MAX_ARRAY_SIZE) ?
         Integer.MAX_VALUE :
@@ -775,14 +776,14 @@ If we read the source code, we will find that these two methods are called exten
 Source code:
 
 ```java
-    // 我们发现 arraycopy 是一个 native 方法,接下来我们解释一下各个参数的具体意义
+    // We found that arraycopy is a native method. Next, we will explain the specific meaning of each parameter.
     /**
-    *   复制数组
-    * @param src 源数组
-    * @param srcPos 源数组中的起始位置
-    * @param dest 目标数组
-    * @param destPos 目标数组中的起始位置
-    * @param length 要复制的数组元素的数量
+    *   Copy an array
+    * @param src the source array
+    * @param srcPos the starting position in the source array
+    * @param dest the destination array
+    * @param destPos the starting position in the destination array
+    * @param length the number of array elements to be copied
     */
     public static native void arraycopy(Object src,  int  srcPos,
                                         Object dest, int destPos,
@@ -793,16 +794,16 @@ Scenario:
 
 ```java
     /**
-     * 在此列表中的指定位置插入指定的元素。
-     *先调用 rangeCheckForAdd 对index进行界限检查；然后调用 ensureCapacityInternal 方法保证capacity足够大；
-     *再将从index开始之后的所有成员后移一个位置；将element插入index位置；最后size加1。
+     * Inserts the specified element at the specified position in this list.
+     *First call rangeCheckForAdd to perform a bounds check on index; then call the ensureCapacityInternal method to ensure capacity is large enough;
+     *Then shift all members starting from index one position to the right; insert element at the index position; finally increment size by 1.
      */
     public void add(int index, E element) {
         rangeCheckForAdd(index);
 
         ensureCapacityInternal(size + 1);  // Increments modCount!!
-        //arraycopy()方法实现数组自己复制自己
-        //elementData:源数组;index:源数组中的起始位置;elementData：目标数组；index + 1：目标数组中的起始位置； size - index：要复制的数组元素的数量；
+        //The arraycopy() method copies the array into itself
+        //elementData: source array; index: starting position in the source array; elementData: destination array; index + 1: starting position in the destination array; size - index: number of array elements to be copied;
         System.arraycopy(elementData, index, elementData, index + 1, size - index);
         elementData[index] = element;
         size++;
@@ -843,9 +844,9 @@ Source code:
 
 ```java
     public static int[] copyOf(int[] original, int newLength) {
-      // 申请一个新的数组
+      // Allocate a new array
         int[] copy = new int[newLength];
-  // 调用System.arraycopy,将源数组中的数据进行拷贝,并返回新的数组
+  // Call System.arraycopy to copy the data from the source array and return the new array
         System.arraycopy(original, 0, copy, 0,
                          Math.min(original.length, newLength));
         return copy;
@@ -856,15 +857,15 @@ Scenario:
 
 ```java
    /**
-     以正确的顺序返回一个包含此列表中所有元素的数组（从第一个到最后一个元素）; 返回的数组的运行时类型是指定数组的运行时类型。
+     Returns an array containing all elements in this list in the correct order (from the first to the last element); the runtime type of the returned array is the runtime type of the specified array.
      */
     public Object[] toArray() {
-    //elementData：要复制的数组；size：要复制的长度
+    //elementData: the array to be copied; size: the length to be copied
         return Arrays.copyOf(elementData, size);
     }
 ```
 
-Personally, I think the `Arrays.copyOf()` method is mainly used to expand the original array. The test code is as follows:
+Personally, I think the `Arrays.copyOf()` method is mainly used to expand the capacity of the original array. The test code is as follows:
 
 ```java
 public class ArrayscopyOfTest {
@@ -890,21 +891,21 @@ Result:
 
 **Connection:**
 
-Looking at the source code of both, you can see that `copyOf()` actually calls the `System.arraycopy()` method internally.
+Looking at the source code of both, you can find that `copyOf()` actually calls the `System.arraycopy()` method internally.
 
 **Difference:**
 
 `arraycopy()` requires a target array, copying the original array into an array you define yourself or into the original array, and you can choose the starting point and length of the copy as well as the position in the new array. `copyOf()` automatically creates a new array internally and returns that array.
 
-### `ensureCapacity` method
+### The `ensureCapacity` method
 
-In the `ArrayList` source code there is an `ensureCapacity` method — I wonder if you have noticed it. This method is not called anywhere inside `ArrayList`, so it is clearly provided for users to call. So what does this method do?
+In the `ArrayList` source code there is an `ensureCapacity` method — I wonder if you have noticed it. This method is never called internally by `ArrayList`, so it is obviously provided for users to call. So what does this method do?
 
 ```java
     /**
-    如有必要，增加此 ArrayList 实例的容量，以确保它至少可以容纳由minimum capacity参数指定的元素数。
+    Increases the capacity of this ArrayList instance, if necessary, to ensure that it can hold at least the number of elements specified by the minimum capacity argument.
      *
-     * @param   minCapacity   所需的最小容量
+     * @param   minCapacity   the desired minimum capacity
      */
     public void ensureCapacity(int minCapacity) {
         int minExpand = (elementData != DEFAULTCAPACITY_EMPTY_ELEMENTDATA)
@@ -935,7 +936,7 @@ public class EnsureCapacityTest {
       list.add(i);
     }
     long endTime = System.currentTimeMillis();
-    System.out.println("使用ensureCapacity方法前："+(endTime - startTime));
+    System.out.println("Before using the ensureCapacity method:"+(endTime - startTime));
 
   }
 }
@@ -944,7 +945,7 @@ public class EnsureCapacityTest {
 Run result:
 
 ```plain
-使用ensureCapacity方法前：2158
+Before using the ensureCapacity method: 2158
 ```
 
 ```java
@@ -958,7 +959,7 @@ public class EnsureCapacityTest {
             list.add(i);
         }
         long endTime1 = System.currentTimeMillis();
-        System.out.println("使用ensureCapacity方法后："+(endTime1 - startTime1));
+        System.out.println("After using the ensureCapacity method:"+(endTime1 - startTime1));
     }
 }
 ```
@@ -966,7 +967,7 @@ public class EnsureCapacityTest {
 Run result:
 
 ```plain
-使用ensureCapacity方法后：1773
+After using the ensureCapacity method: 1773
 ```
 
-From the run results, we can see that using the `ensureCapacity` method before adding a large number of elements to `ArrayList` can improve performance. However, this performance gap is almost negligible. Moreover, in real projects it is simply impossible to add so many elements to `ArrayList`.
+From the run results, we can see that using the `ensureCapacity` method before adding a large number of elements to `ArrayList` can improve performance. However, this performance gap is almost negligible. Moreover, it is simply impossible in a real project to add so many elements to `ArrayList`.

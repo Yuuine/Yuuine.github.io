@@ -10,7 +10,8 @@
     "preview": "npx --yes serve@latest out",
     "lint": "eslint",
     "translate": "node scripts/translate.mjs",
-    "i18n:check": "node scripts/translate.mjs --check"
+    "i18n:check": "node scripts/translate.mjs --check",
+    "test:translate": "node --test scripts/code-i18n.test.mjs"
   },
   "dependencies": {
     "@shikijs/rehype": "^4.4.3",

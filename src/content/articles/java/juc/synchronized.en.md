@@ -3,8 +3,9 @@ translationOf: /juc/synchronized/
 locale: en
 sourceHash: baa0aebf4f4148b4b9ce21062bc67e7032aa991535c2afedf5637e5fef2af844
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: Detailed Explanation of synchronized
 description: >-
   An in-depth analysis of the three application approaches, underlying
@@ -12,24 +13,24 @@ description: >-
 ---
 ## Introduction
 
-synchronized is the most commonly used lock in Java, and it is mainly applied in three ways:
+synchronized is the most commonly used lock in Java, and it has three main ways of being applied:
 
-> Synchronized methods, which lock the current object (this); the lock on the current object must be acquired before entering the synchronized code;
-> Synchronized static methods, which lock the current class (the Class object is locked); the lock on the current class must be acquired before entering the synchronized code;
-> Synchronized code blocks, which specify the object to lock and lock the given object; the lock on the given object must be acquired before entering the synchronized code block.
+> Synchronized methods lock the current object (this); the lock on the current object must be acquired before entering the synchronized code;
+> Synchronized static methods lock the current class (the Class object is locked); the lock on the current class must be acquired before entering the synchronized code;
+> Synchronized code blocks specify the object to lock and lock the given object; the lock on the given object must be acquired before entering the synchronized code block.
 
 ```java
-// 关键字在实例方法上，锁为当前实例
+// The keyword is on an instance method, so the lock is the current instance
 public synchronized void instanceLock() {
     
 }
 
-// 关键字在静态方法上，锁为当前Class对象
+// The keyword is on a static method, so the lock is the current Class object
 public static synchronized void classLock() {
     
 }
 
-// 关键字在代码块上，锁为括号里面的对象
+// The keyword is on a code block, so the lock is the object inside the parentheses
 public void blockLock() {
     Object o = new Object();
     synchronized (o) {
@@ -46,11 +47,11 @@ public void blockLock() {
 
 The lock escalation mechanism of `synchronized` is a core optimization strategy designed by the JVM to improve concurrency performance. By dynamically adjusting the synchronization approach, it achieves near-zero overhead under the "no contention" assumption, paying the cost of heavyweight synchronization only when necessary.
 
-Before JDK 1.6, all locks were "heavyweight" locks, because they used the operating system's mutex. When one thread held the lock, other threads attempting to enter the `synchronized` block would be blocked until the lock was released. This involved thread context switching and switching between user mode and kernel mode, so efficiency was low.
+Before JDK 1.6, all locks were "heavyweight" locks, because they used the operating system's mutex; when one thread held the lock, other threads attempting to enter the `synchronized` block would be blocked until the lock was released. This involved thread context switching and switching between user mode and kernel mode, so efficiency was low.
 
-To reduce the performance overhead of acquiring and releasing locks, JDK 1.6 introduced the concepts of "biased locking" and "lightweight locking", a major upgrade to `synchronized`.
+To reduce the performance cost of acquiring and releasing locks, JDK 1.6 introduced the concepts of "biased locking" and "lightweight locking", a major upgrade to `synchronized`.
 
-In JDK 1.6 and later, an object has four lock states, ordered from lowest to highest level as follows:
+In JDK 1.6 and later, an object has four lock states, which from lowest to highest level are:
 
 1. Unlocked state
 2. Biased lock state
@@ -64,30 +65,30 @@ Comparison of different lock states:
 | State   | Trigger Condition         | Core Mechanism                        | Performance   |
 |------|--------------|-----------------------------|------|
 | Unlocked   | Initial state         | Mark Word stores hashCode        | Best   |
-| Biased lock  | First entry by a single thread      | Mark Word stores threadId; subsequent entries pass directly | Extremely low overhead |
+| Biased lock  | First entry by a single thread      | Mark Word stores threadId; subsequent entries pass directly | Very low overhead |
 | Lightweight lock | Multiple threads accessing alternately (no concurrency) | CAS + Lock Record (on the stack)       | Low overhead  |
 | Heavyweight lock | Real contention among multiple threads      | OS Mutex + Monitor          | High overhead  |
 
 > Since JDK 15, biased locking is no longer recommended.
 
-Below, the characteristics of each lock state are described in detail first, followed by the lock escalation mechanism.
+The characteristics of the different lock states are described in detail below, followed by the lock escalation mechanism.
 
 ---
 
 ### Unlocked
 
-The unlocked state is the initial state. No lock is placed on the resource, and any thread can attempt to operate on the resource.
+The unlocked state is the initial state, where no lock is placed on the resource and any thread can attempt to operate on the resource.
 
 ---
 
 ### Biased Lock
 
-**Biased locking** is an optimization strategy of the HotSpot virtual machine for synchronized code in **no-contention or minimal-contention** scenarios. It is the earliest and most lightweight optimization technique.
+**Biased locking** is an optimization strategy of the HotSpot virtual machine for synchronized code in **uncontended or rarely contended** scenarios, and it is the earliest and lightest-weight optimization technique.
 
 Its core idea is:
 > If a thread acquires a lock, then for a period afterward, if that thread requests the same lock again, no synchronization operation (such as CAS or mutual exclusion) is needed; it is simply considered to already hold the lock.
 
-In other words: **a biased lock is "biased" toward the first thread that acquires it**. As long as no other thread contends for it, that thread never needs to synchronize again.
+In other words: **a biased lock is "biased" toward the first thread that acquires it**; as long as no other thread contends, that thread never needs to synchronize again.
 
 Example:
 ```java
@@ -96,7 +97,7 @@ public class BiasedLockDemo {
 
     public void doSomething() {
         synchronized (lock) {
-            // 业务逻辑
+            // business logic
         }
     }
 }
@@ -109,11 +110,11 @@ public class BiasedLockDemo {
 
 ### Lightweight Lock
 
-A lightweight lock is an optimization mechanism of the JVM for the `synchronized` keyword in scenarios with low contention and short lock-holding times. It sits after biased locking and before heavyweight locking. It is the second stage in the HotSpot JVM's lock escalation path.
+A lightweight lock is an optimization mechanism of the JVM for the `synchronized` keyword in low-contention, short-duration lock-holding scenarios, positioned after biased locking and before heavyweight locking. It is the second stage in the HotSpot JVM's lock escalation path.
 
-Although biased locking suits the scenario of **a single thread repeatedly acquiring the same lock**, once **multiple threads access alternately (without real concurrency)** (for example, thread A finishes and releases the lock, and thread B immediately acquires it), the biased lock is revoked, causing a performance penalty.
+Although biased locking suits scenarios where **a single thread repeatedly acquires the same lock**, once **multiple threads access alternately (without real concurrency)** (for example, thread A finishes and releases the lock, and thread B immediately acquires it), the biased lock is revoked, causing a performance loss.
 
-At this point, if multiple threads **do not contend simultaneously** (that is, there is no real concurrency) but instead **execute the synchronized block alternately**, then using an operating-system-level mutex (heavyweight lock) is overkill—because heavyweight locks involve kernel-mode switching and are expensive.
+At this point, if multiple threads **do not contend simultaneously** (that is, there is no real concurrency) but instead **execute the synchronized block alternately**, using an operating-system-level mutex (heavyweight lock) is overkill—because heavyweight locks involve kernel-mode switching and are expensive.
 
 So the JVM introduced the **lightweight lock**:
 > In the absence of **real concurrent contention** among multiple threads, fast locking/unlocking is achieved through **CAS (Compare-And-Swap)** operations and a **Lock Record on the thread stack**, avoiding entry into the operating system kernel.
@@ -121,7 +122,7 @@ So the JVM introduced the **lightweight lock**:
 **Limitations of lightweight locks**
 
 1. **Spinning overhead**:
-    - A lightweight lock itself contains no spinning logic (spinning occurs in the **attempt phase before inflation to a heavyweight lock**);
+    - The lightweight lock itself does not include spinning logic (spinning occurs in the **attempt phase before inflation to a heavyweight lock**);
     - However, if multiple threads are **truly concurrent**, the lightweight lock will quickly fail and be upgraded to a heavyweight lock.
 
 2. **Cannot handle high contention**:
@@ -135,7 +136,7 @@ public class LightweightLockDemo {
 
     public void method() {
         synchronized (lock) {
-            // 短临界区
+            // short critical section
         }
     }
 
@@ -163,18 +164,18 @@ public class LightweightLockDemo {
 
 ### Heavyweight Lock
 
-A heavyweight lock is the final implementation form of the `synchronized` keyword in the JVM under **high-concurrency contention** scenarios, and it is the "heaviest" lock mechanism. It relies directly on the operating system's **mutex** and **thread scheduling**, hence the name "heavyweight".
+A heavyweight lock is the final form of the `synchronized` keyword in the JVM under **high-concurrency contention** scenarios, and it is also the "heaviest" lock mechanism. It relies directly on the operating system's **mutex** and **thread scheduling**, hence the name "heavyweight".
 
-When multiple threads **truly contend concurrently for the same lock**:
+When multiple threads **truly concurrently contend for the same lock**:
 
-- The biased lock has already become invalid (revoked);
-- The lightweight lock's CAS attempt fails (because the object header has been modified by another thread);
+- The biased lock has already failed (been revoked);
+- The CAS attempt of the lightweight lock fails (because the object header has already been modified by another thread);
 
 At this point, continuing to use spinning or the lightweight mechanism would waste CPU resources (busy waiting), so the JVM **inflates** the lock into a heavyweight lock, letting the operating system take over managing thread blocking and waking.
 
-> Core idea: **Use thread suspension/waking instead of CPU spinning to save resources**.
+> Core idea: **use thread suspension/waking instead of CPU spinning to save resources**.
 
-In the JVM, the heavyweight lock is implemented based on the **Monitor** object, also known as **ObjectMonitor**.
+In the JVM, the implementation of heavyweight locks is based on the **Monitor** object, also called **ObjectMonitor**.
 
 ---
 
@@ -192,19 +193,19 @@ In a 64-bit JVM, every Java object has an **Object Header**, and its most critic
 | **Heavyweight Lock**  | `pointer_to_monitor:62     | lock:10`                                                      |
 | **GC Mark** | `lock:11`                  |
 
-> - `biased_lock`: Whether biased locking is enabled (0=disabled, 1=enabled)
-> - `lock`: Lock state (01=unlocked/biased, 00=lightweight, 10=heavyweight, 11=GC)
+> - `biased_lock`: whether bias is enabled (0=disabled, 1=enabled)
+> - `lock`: lock state (01=unlocked/biased, 00=lightweight, 10=heavyweight, 11=GC)
 
-The JVM **reuses these 64 bits** to store different information in different states, achieving "zero extra memory overhead" lock management.
+By **reusing these 64 bits**, the JVM stores different information in different states, achieving lock management with "zero extra memory overhead."
 
 ---
 
 ### 1. **Unlocked State (Normal / Unlocked)**
-- **Initial state**: The object has just been created and has not entered any synchronized block.
-- **Mark Word**: Stores the object's `hashCode` (if `hashCode()` has not been called, it can be overwritten for locking).
-- **Characteristics**: Completely free of synchronization overhead.
+- **Initial state**: the object has just been created and has not entered any synchronized block.
+- **Mark Word**: stores the object's `hashCode` (if `hashCode()` has not been called, it can be overwritten for locking).
+- **Characteristics**: completely free of synchronization overhead.
 
-> Note: Once `obj.hashCode()` is called, the JVM will **permanently disable biased locking for that object** (because the hashCode needs stable storage).
+> Note: once `obj.hashCode()` is called, the JVM **permanently disables biased locking for that object** (because the hashCode needs stable storage).
 
 ---
 
@@ -219,37 +220,37 @@ The JVM **reuses these 64 bits** to store different information in different sta
 #### How It Works
 1. Thread A enters `synchronized(obj)` for the first time.
 2. The JVM checks whether the object is biasable (`biased_lock=0` and no hashcode).
-3. Executes **CAS** to replace the Mark Word with:
+3. It performs a **CAS** to replace the Mark Word with:
     - `threadId = A`
     - `epoch` (used for bulk revocation)
     - `biased_lock = 1`
-4. When A enters again later: **directly compares threadId, and if it matches, proceeds** (no CAS, no blocking).
+4. When A enters again later: **it directly compares the threadId and proceeds if it matches** (no CAS, no blocking).
 
 #### Revocation
 When thread B attempts to acquire the lock on the same object:
 - The JVM pauses thread A (SafePoint)
-- Checks whether A is still inside the synchronized block:
-    - If it has exited → directly revoke the bias and return to **unlocked**
-    - If it is still executing → escalate to a **lightweight lock**
+- It checks whether A is still inside the synchronized block:
+    - If A has exited → the bias is revoked directly and the object returns to **unlocked**
+    - If A is still executing → the lock is escalated to a **lightweight lock**
 
 ---
 
 ### 3. **Lightweight Locking**
 
 #### Trigger Conditions
-- After biased locking is revoked, multiple threads **access alternately** (no true concurrency)
+- After the biased lock is revoked, multiple threads access **alternately** (no true concurrency)
 - Or multiple threads contend directly in a non-biased environment
 
 #### How It Works
 1. Thread A enters synchronized:
-    - Creates a **Lock Record** in **its own stack frame**
+    - It creates a **Lock Record** in **its own stack frame**
     - **CAS replaces the object's Mark Word with a pointer to the Lock Record**
-    - Sets the lowest bit of the Mark Word to `00`
+    - The lowest bit of the Mark Word is set to `00`
 2. Thread B attempts to enter:
-    - Finds that the Mark Word is already occupied (pointing to A's Lock Record)
-    - **Spins several times** (default 10, controlled by the `_spin` parameter)
-    - If A has exited (restoring the Mark Word), B successfully acquires it via CAS
-    - If spinning fails → escalate to a **heavyweight lock**
+    - It finds that the Mark Word is already occupied (pointing to A's Lock Record)
+    - It **spins several times** (10 by default, controlled by the `_spin` parameter)
+    - If A has exited (restoring the Mark Word), B successfully acquires the lock via CAS
+    - If spinning fails → the lock is escalated to a **heavyweight lock**
 
 ---
 
@@ -257,8 +258,8 @@ When thread B attempts to acquire the lock on the same object:
 
 #### Trigger Conditions
 - Lightweight lock spinning fails
-- Multiple threads **truly contend concurrently**
-- Or directly in high-concurrency scenarios
+- Multiple threads engage in **true concurrent contention**
+- Or a directly high-concurrency scenario
 
 #### How It Works
 1. The JVM allocates a **Monitor object** for the object
@@ -268,24 +269,24 @@ When thread B attempts to acquire the lock on the same object:
     - `_EntryList`: blocking queue (BLOCKED state)
     - `_WaitSet`: wait() wait set
 4. Contending threads enter `_EntryList` and call the OS's `mutex.lock()` to suspend
-5. When the lock is released, wakes up one thread in `_EntryList` (**non-fair**)
+5. When the lock is released, one thread in `_EntryList` is woken up (**non-fair**)
 
 ---
 
 ```mermaid
 graph TD
-A[对象创建 无锁] --> B{是否启用偏向锁}
-    B -->|是| C[偏向锁 线程A]
-    B -->|否| D[轻量级锁 线程A CAS]
-    C -->|线程B 进入| E[检查偏向持有线程]
-    E -->|线程A 已退出| F[撤销偏向]
-    E -->|线程A 仍执行| G[升级轻量级锁]
+A[Object creation, no lock] --> B{Whether biased locking is enabled}
+    B -->|Yes| C[Biased lock, thread A]
+    B -->|No| D[Lightweight lock, thread A CAS]
+    C -->|Thread B enters| E[Check biased lock holder thread]
+    E -->|Thread A has exited| F[Revoke bias]
+    E -->|Thread A still executing| G[Upgrade to lightweight lock]
     F --> D
-    G --> H[线程B 自旋 CAS]
-    H -->|成功| I[线程B 持有轻量级锁]
-    H -->|失败 超过阈值| J[升级重量级锁]
-    D -->|多线程竞争| J
-    J --> K[Monitor 队列 阻塞唤醒]
+    G --> H[Thread B spins CAS]
+    H -->|Success| I[Thread B holds lightweight lock]
+    H -->|Failure, threshold exceeded| J[Upgrade to heavyweight lock]
+    D -->|Multithread contention| J
+    J --> K[Monitor queue, block and wake up]
 ```
 
 > - **Escalation is irreversible**: once it becomes a heavyweight lock, it will not be downgraded (unless the object is reclaimed)

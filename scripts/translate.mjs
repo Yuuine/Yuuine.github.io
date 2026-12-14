@@ -23,6 +23,15 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
 import { sourceHash } from '../src/lib/source-hash.mjs';
+import {
+  applyUnits,
+  codeBlockStats,
+  extractUnits,
+  hasCJK,
+  replaceCodeFenceBody,
+  shouldTranslateUnit,
+  validateCodeBlock,
+} from './lib/code-i18n.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const CONTENT_DIR = join(ROOT, 'src/content/articles');
@@ -37,21 +46,27 @@ const LANGUAGE_NAMES = {
 const DEFAULT_BASE_URL = 'https://api.deepseek.com/v1';
 const DEFAULT_MODEL = 'deepseek-chat';
 const MAX_CHUNK_CHARS = 8000;
+const CODE_MODES = ['none', 'comments', 'human', 'all'];
+const CODE_MODE_RANK = { none: 0, comments: 1, human: 2, all: 3 };
+const CODE_BATCH_UNITS = 24;
+const CODE_BATCH_CHARS = 4000;
 const PERMALINK_PATTERN = /^\/[^\s]*\/$/;
 const SOURCE_HASH_PATTERN = /^[a-f0-9]{64}$/;
 const TRANSLATED_AT_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const FENCE = /```[\s\S]*?```/g;
 
 const USAGE = `用法：
-  node scripts/translate.mjs [--locale en|zh-TW] [--slug <permalink|slug>] [--missing] [--force] [--dry-run]
+  node scripts/translate.mjs [--locale en|zh-TW] [--slug <permalink|slug>] [--missing] [--force] [--retranslate] [--dry-run] [--code-mode none|comments|human|all]
   npm run i18n:check
 
-  --locale    目标语言，可重复；默认 en 与 zh-TW
-  --slug      只处理指定文章，可重复；接受 permalink 或 slug
-  --missing   只补缺失，不更新过期译文
-  --force     覆盖已有译文（包括 reviewed）
-  --dry-run   只打印计划，不联网、不写文件
-  --check     只检查覆盖率与过期，不联网
+  --locale     目标语言，可重复；默认 en 与 zh-TW
+  --slug       只处理指定文章，可重复；接受 permalink 或 slug
+  --missing     只补缺失，不更新过期译文
+  --force       覆盖 reviewed 译文；已是最新的普通译文仍会跳过
+  --retranslate 重新翻译选中的全部译文（含已是最新的），与 --missing 互斥
+  --dry-run    只打印计划，不联网、不写文件
+  --check      只检查覆盖率与过期，不联网
+  --code-mode  代码块翻译范围：none / comments / human / all（默认 human）
 
 环境变量：
   TRANSLATE_API_KEY    生成模式必填
@@ -81,9 +96,11 @@ function parseArgs(argv) {
     slugs: [],
     missing: false,
     force: false,
+    retranslate: false,
     dryRun: false,
     check: false,
     help: false,
+    codeMode: 'human',
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -102,10 +119,16 @@ function parseArgs(argv) {
       opts.missing = true;
     } else if (arg === '--force') {
       opts.force = true;
+    } else if (arg === '--retranslate') {
+      opts.retranslate = true;
     } else if (arg === '--dry-run') {
       opts.dryRun = true;
     } else if (arg === '--check') {
       opts.check = true;
+    } else if (arg === '--code-mode' || arg.startsWith('--code-mode=')) {
+      const { value, next } = readValue(argv, i, arg, '--code-mode');
+      opts.codeMode = value;
+      i = next;
     } else {
       fail(`未知参数：${arg}\n\n${USAGE}`);
     }
@@ -115,6 +138,12 @@ function parseArgs(argv) {
   if (opts.locales.length === 0) opts.locales = [...LOCALES];
   for (const locale of opts.locales) {
     if (!LOCALES.includes(locale)) fail(`不支持的目标语言：${locale}`);
+  }
+  if (!CODE_MODES.includes(opts.codeMode)) {
+    fail(`不支持的代码翻译模式：${opts.codeMode}（可选 ${CODE_MODES.join(' / ')}）`);
+  }
+  if (opts.retranslate && opts.missing) {
+    fail('--retranslate 与 --missing 不能同时使用');
   }
   return opts;
 }
@@ -218,6 +247,9 @@ function validateTranslationRecord(translation, data, issues) {
   if (data.reviewed !== undefined && typeof data.reviewed !== 'boolean') {
     issues.push(`${at}: reviewed 必须是布尔值`);
   }
+  if (data.codeMode !== undefined && !CODE_MODES.includes(String(data.codeMode))) {
+    issues.push(`${at}: codeMode 必须是 ${CODE_MODES.join(' / ')}`);
+  }
   if (
     data.translatedAt !== undefined &&
     !TRANSLATED_AT_PATTERN.test(toDateString(data.translatedAt))
@@ -264,6 +296,7 @@ async function loadCorpus() {
         engine: data.engine === undefined ? undefined : String(data.engine),
         translatedAt: data.translatedAt === undefined ? undefined : toDateString(data.translatedAt),
         reviewed: data.reviewed === true,
+        codeMode: data.codeMode === undefined ? 'none' : String(data.codeMode),
         source: undefined,
         stale: false,
       };
@@ -411,7 +444,7 @@ function structure(markdown) {
   return shape;
 }
 
-function validateStructure(source, translated) {
+function validateStructure(source, translated, options = {}) {
   const expected = structure(source);
   const actual = structure(translated);
   // 句子语序变了，行内代码 / 链接 / 公式出现的先后也会变；
@@ -435,26 +468,35 @@ function validateStructure(source, translated) {
       continue;
     }
 
+    if (key === 'code') {
+      if (expected.code.length !== actual.code.length) {
+        fail(`结构校验失败：代码块数量 ${expected.code.length} vs ${actual.code.length}`);
+      }
+      for (let i = 0; i < expected.code.length; i += 1) {
+        const [sourceLang, sourceValue] = expected.code[i];
+        const [translatedLang, translatedValue] = actual.code[i];
+        if (sourceLang !== translatedLang) {
+          fail(`结构校验失败：第 ${i + 1} 个代码块语言变化（${sourceLang || '无'} → ${translatedLang || '无'}）`);
+        }
+        if (!options.codeMode || options.codeMode === 'none') {
+          if (sourceValue !== translatedValue) {
+            fail(`结构校验失败：第 ${i + 1} 个代码块与原文不一致`);
+          }
+          continue;
+        }
+        const check = validateCodeBlock(sourceLang, sourceValue, translatedValue);
+        if (!check.ok) {
+          fail(`结构校验失败：第 ${i + 1} 个代码块${check.reason ? `（${check.reason}）` : ''}`);
+        }
+      }
+      continue;
+    }
+
     const equal = unordered.has(key)
       ? JSON.stringify([...expected[key]].map((v) => JSON.stringify(v)).sort()) ===
         JSON.stringify([...actual[key]].map((v) => JSON.stringify(v)).sort())
       : JSON.stringify(expected[key]) === JSON.stringify(actual[key]);
     if (equal) continue;
-
-    if (key === 'code') {
-      if (expected.code.length !== actual.code.length) {
-        fail(`结构校验失败：代码块数量 ${expected.code.length} vs ${actual.code.length}`);
-      }
-      const index = expected.code.findIndex(
-        (block, i) => JSON.stringify(block) !== JSON.stringify(actual.code[i]),
-      );
-      if (index >= 0) {
-        fail(
-          `结构校验失败：第 ${index + 1} 个代码块与原文不一致` +
-            `（语言 ${expected.code[index][0] || '无'} vs ${actual.code[index][0] || '无'}）`,
-        );
-      }
-    }
 
     if (Array.isArray(expected[key]) && Array.isArray(actual[key])) {
       if (expected[key].length !== actual[key].length) {
@@ -551,15 +593,35 @@ function protectChunk(markdown) {
   return { text, replacements };
 }
 
-function restoreChunk(text, replacements) {
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function restoreChunk(text, replacements, options = {}) {
+  const allowMissing = options.allowMissing === true;
   let restored = text;
+  const missing = [];
   for (const { token, match } of replacements) {
     if (!restored.includes(token)) {
-      fail(`译文丢失占位符 ${token}`);
+      // 模型偶尔会把 [[[INLINE_CODE_1]]] 改写成 [[INLINE_CODE_1]] 或去掉括号
+      const bare = token.slice(3, -3);
+      const variant = new RegExp(`\\[?\\[?\\[?${escapeRegExp(bare)}\\]?\\]?\\]?`);
+      if (variant.test(restored)) {
+        restored = restored.replace(new RegExp(variant.source, 'g'), () => match);
+        continue;
+      }
+      missing.push({ token, match });
+      continue;
     }
     restored = restored.split(token).join(match);
   }
-  return restored;
+  if (missing.length > 0) {
+    if (allowMissing) return { restored, missing };
+    const error = new Error(`译文丢失占位符 ${missing.map((item) => item.token).join('、')}`);
+    error.missing = missing;
+    throw error;
+  }
+  return allowMissing ? { restored, missing: [] } : restored;
 }
 
 /** 模型偶尔会把提示词里的上下文（标题、指令、source 标签）抄进译文 */
@@ -735,34 +797,311 @@ async function translateChunk(chunk, locale, config) {
     validateStructure(chunk, translated);
     return translated;
   } catch (error) {
-    const repairedProtected = cleanOutput(
-      await callModel(
-        [
-          { role: 'system', content: system },
-          {
-            role: 'user',
-            content:
-              `Source section:\n\n${sourceText}\n\n` +
-              `Previous translation:\n\n${protectedOutput}\n\n` +
-              `Structural validation failed: ${error.message}\n\n` +
-              'Translate the source again. Keep every code block, inline code, URL, math expression, ' +
-              'heading, list and table exactly as in the source. Keep every [[[...]]] placeholder ' +
-              'exactly as written. Do not include any prompt text, <source> tags, or meta instructions. ' +
-              'Output only Markdown.',
-          },
-        ],
-        config,
-        8192,
-      ),
-    );
-    const repaired = cleanPromptLeak(restoreChunk(repairedProtected, replacements));
-    assertNoPromptLeak(repaired);
-    validateStructure(chunk, repaired);
-    return repaired;
+    let repairedProtected;
+    try {
+      repairedProtected = cleanOutput(
+        await callModel(
+          [
+            { role: 'system', content: system },
+            {
+              role: 'user',
+              content:
+                `Source section:\n\n${sourceText}\n\n` +
+                `Previous translation:\n\n${protectedOutput}\n\n` +
+                `Structural validation failed: ${error.message}\n\n` +
+                ((error.missing ?? []).length > 0
+                  ? `Missing protected placeholders: ${error.missing
+                      .map((item) => `${item.token} (original: ${String(item.match).slice(0, 120)})`)
+                      .join('; ')}. Reinsert each one exactly where it belongs. `
+                  : '') +
+                'Translate the source again. Keep every code block, inline code, URL, math expression, ' +
+                'heading, list and table exactly as in the source. Keep every [[[...]]] placeholder ' +
+                'exactly as written. Do not include any prompt text, <source> tags, or meta instructions. ' +
+                'Output only Markdown.',
+            },
+          ],
+          config,
+          8192,
+        ),
+      );
+      const repaired = cleanPromptLeak(restoreChunk(repairedProtected, replacements));
+      assertNoPromptLeak(repaired);
+      validateStructure(chunk, repaired);
+      return repaired;
+    } catch (repairError) {
+      // 兜底：把仍缺失的片段补在段末，避免整篇译文因一个占位符丢失而作废。
+      const sourceOutput = repairedProtected ?? protectedOutput;
+      const { restored, missing } = restoreChunk(sourceOutput, replacements, { allowMissing: true });
+      if (missing.length === 0) throw repairError;
+      const recovered = `${cleanPromptLeak(restored)}\n\n${missing.map((item) => item.match).join('\n\n')}`;
+      assertNoPromptLeak(recovered);
+      validateStructure(chunk, recovered);
+      console.warn(
+        `[translate] 补回丢失的占位符：${missing.map((item) => item.token).join('、')}（放在段末）`,
+      );
+      return recovered;
+    }
   }
 }
 
-async function translateBody(body, locale, config) {
+
+// ---------------------------------------------------------------------------
+// 代码块内的人类可读文本
+// ---------------------------------------------------------------------------
+
+/** 取 Markdown 里的全部 fenced code block，带源码偏移 */
+function codeBlocksOf(markdown) {
+  const blocks = [];
+  const tree = parseMarkdown(markdown);
+  walk(tree, (node) => {
+    if (node.type !== 'code' || !node.position) return;
+    blocks.push({
+      lang: node.lang ?? '',
+      value: node.value ?? '',
+      start: node.position.start.offset,
+      end: node.position.end.offset,
+    });
+  });
+  return blocks;
+}
+
+/** 单元前后一行作为模型上下文，截断到 240 字符 */
+function unitContext(code, unit) {
+  const lineStart = code.lastIndexOf('\n', Math.max(0, unit.start - 1)) + 1;
+  const next = code.indexOf('\n', unit.end);
+  const lineEnd = next === -1 ? code.length : next;
+  const from = Math.max(lineStart, unit.start - 120);
+  const to = Math.min(lineEnd, unit.end + 120);
+  return code.slice(from, to).replace(/\s+/g, ' ').trim().slice(0, 240);
+}
+
+function codeUnitsPayload(language, family, items, code) {
+  return JSON.stringify({
+    language: language || family,
+    units: items.map(({ index, unit }) => ({
+      id: index,
+      kind: unit.kind,
+      context: unitContext(code, unit),
+      text: unit.text,
+    })),
+  });
+}
+
+async function translateCodeUnitBatch(items, code, language, family, locale, config) {
+  const target = LANGUAGE_NAMES[locale];
+  const plain = family === 'plain';
+  const system = [
+    `You are a precise technical translator. Translate only the listed human-readable units from Simplified Chinese to ${target}.`,
+    `The units come from a ${language || family} code block.`,
+    plain
+      ? 'These are plain-text/diagram lines: translate the prose but preserve every ASCII token, command, URL, arrow, tree glyph, indentation and line break.'
+      : 'Translate comments, human-facing strings or diagram labels only; never translate identifiers, keywords, paths, URLs, commands, flags, error codes or placeholders.',
+    family === 'sql'
+      ? 'For units with kind "identifier", output a lowercase snake_case SQL identifier without spaces. For Chinese personal names inside SQL string values, use pinyin (for example Li Si).'
+      : '',
+    'Preserve escape sequences, quotes, brackets, inline code, format placeholders (%s, {0}, ${...}, Python f-string braces) and Javadoc tags (@param, @return, {@link}) exactly. Do not add or remove lines for single-line units.',
+    'Return strict JSON only, with exactly one field: {"translations": ["...", ...]}.',
+    'The translations array must have the same length and order as the input units. Do not add explanations or fences.',
+  ].join(' ');
+  const user =
+    `Translate the units below into ${target}. Return only the JSON object.\n\n` +
+    codeUnitsPayload(language, family, items, code);
+
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const raw = await callModel(
+      [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+      config,
+      Math.min(8192, 512 + items.reduce((n, item) => n + item.unit.text.length * 2, 0)),
+    );
+    try {
+      const parsed = parseJsonObject(raw);
+      const translations = parsed.translations;
+      if (!Array.isArray(translations) || translations.length !== items.length) {
+        throw new Error(`translations 长度必须是 ${items.length}`);
+      }
+      return translations.map((text) => {
+        if (typeof text !== 'string') throw new Error('translations 必须是字符串数组');
+        return text;
+      });
+    } catch (error) {
+      if (attempt === 2) throw error;
+    }
+  }
+  return [];
+}
+
+async function translateCodeUnits(items, code, language, family, locale, config, cache) {
+  const translations = new Map();
+  const pending = [];
+  for (const item of items) {
+    const key = `${locale}\u0000${family}\u0000${item.unit.kind}\u0000${item.unit.text}`;
+    const cached = cache.get(key);
+    if (cached !== undefined) translations.set(item.index, cached);
+    else pending.push(item);
+  }
+
+  let offset = 0;
+  while (offset < pending.length) {
+    const batch = [];
+    let chars = 0;
+    while (
+      offset < pending.length &&
+      batch.length < CODE_BATCH_UNITS &&
+      (batch.length === 0 || chars + pending[offset].unit.text.length <= CODE_BATCH_CHARS)
+    ) {
+      const item = pending[offset];
+      batch.push(item);
+      chars += item.unit.text.length;
+      offset += 1;
+    }
+    const results = await translateCodeUnitBatch(batch, code, language, family, locale, config);
+    for (let i = 0; i < batch.length; i += 1) {
+      translations.set(batch[i].index, results[i]);
+      cache.set(`${locale}\u0000${family}\u0000${batch[i].unit.kind}\u0000${batch[i].unit.text}`, results[i]);
+    }
+  }
+  return translations;
+}
+
+function sanitizeUnitTranslation(unit, text) {
+  if (typeof text !== 'string') return '';
+  if (!unit.multiline) return text.replace(/\s*\r?\n+\s*/g, ' ').trim();
+  return text;
+}
+
+async function translateCodeBlock(lang, code, locale, config, mode, unitCache) {
+  const { family, units } = extractUnits(lang, code);
+  if (!family) return { code, changed: false, error: '未知语言' };
+
+  const candidates = units
+    .map((unit, index) => ({ unit, index }))
+    .filter(({ unit }) => shouldTranslateUnit(unit, family, mode));
+
+  if (candidates.length === 0) return { code, changed: false };
+
+  let lastError;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const translated = await translateCodeUnits(
+        candidates,
+        code,
+        lang,
+        family,
+        locale,
+        config,
+        unitCache,
+      );
+
+      // 逐单元试替换：一个标签/一行图文的校验失败不应拖累整个代码块。
+      const safe = new Map();
+      const warnings = [];
+      for (const { unit, index } of candidates) {
+        const text = sanitizeUnitTranslation(unit, translated.get(index));
+        if (!text.trim()) {
+          warnings.push(`单元 ${index + 1} 译文为空，保留原文`);
+          continue;
+        }
+        const trial = new Map(safe);
+        trial.set(index, text);
+        const check = validateCodeBlock(lang, code, applyUnits(code, units, trial));
+        if (!check.ok) {
+          warnings.push(`单元 ${index + 1} 保留原文：${check.reason ?? '校验失败'}`);
+          continue;
+        }
+        safe.set(index, text);
+      }
+
+      if (safe.size === 0) {
+        return { code, changed: false, warnings };
+      }
+      const next = applyUnits(code, units, safe);
+      const check = validateCodeBlock(lang, code, next);
+      if (!check.ok) throw new Error(check.reason ?? '代码骨架校验失败');
+      return { code: next, changed: true, warnings };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  return { code, changed: false, error: lastError?.message ?? '翻译失败' };
+}
+
+/** 只统计，不联网；供 dry-run 使用 */
+function codeStats(markdown, mode) {
+  const blocks = codeBlocksOf(markdown);
+  let units = 0;
+  let translatable = 0;
+  for (const block of blocks) {
+    const stats = codeBlockStats(block.lang, block.value, mode);
+    units += stats.units;
+    translatable += stats.translatable;
+  }
+  return { blocks: blocks.length, units, translatable };
+}
+
+
+async function translateCodeBlocks(sourceBody, translatedBody, locale, config, mode) {
+  if (mode === 'none') return { body: translatedBody, warnings: [] };
+
+  const sourceBlocks = codeBlocksOf(sourceBody);
+  const targetBlocks = codeBlocksOf(translatedBody);
+  if (sourceBlocks.length !== targetBlocks.length) {
+    fail(`代码块数量在散文翻译后变化：${sourceBlocks.length} → ${targetBlocks.length}`);
+  }
+
+  const unitCache = new Map();
+  const replacements = [];
+  const warnings = [];
+
+  for (let i = 0; i < sourceBlocks.length; i += 1) {
+    const source = sourceBlocks[i];
+    const target = targetBlocks[i];
+    if (source.lang !== target.lang || source.value !== target.value) {
+      warnings.push(`第 ${i + 1} 个代码块在散文翻译阶段已变化，跳过`);
+      continue;
+    }
+    if (!hasCJK(source.value)) continue;
+
+    const result = await translateCodeBlock(
+      source.lang,
+      source.value,
+      locale,
+      config,
+      mode,
+      unitCache,
+    );
+    for (const warning of result.warnings ?? []) {
+      warnings.push(`第 ${i + 1} 个代码块${warning}`);
+    }
+    if (result.error) {
+      warnings.push(`第 ${i + 1} 个代码块保留原文：${result.error}`);
+      continue;
+    }
+    if (!result.changed) continue;
+
+    const raw = translatedBody.slice(target.start, target.end);
+    const lineStart = translatedBody.lastIndexOf('\n', Math.max(0, target.start - 1)) + 1;
+    const fencePrefix = translatedBody.slice(lineStart, target.start);
+    const replacement = replaceCodeFenceBody(raw, result.code, fencePrefix);
+    if (!replacement) {
+      warnings.push(`第 ${i + 1} 个代码块无法定位围栏边界，保留原文`);
+      continue;
+    }
+    replacements.push({ start: target.start, end: target.end, text: replacement });
+  }
+
+  let body = translatedBody;
+  for (const replacement of replacements.sort((a, b) => b.start - a.start)) {
+    body = body.slice(0, replacement.start) + replacement.text + body.slice(replacement.end);
+  }
+
+  validateStructure(sourceBody, body, { codeMode: mode });
+  return { body, warnings };
+}
+
+async function translateBody(body, locale, config, codeMode = 'human') {
   const chunks = splitByHeading(body).flatMap(splitLongChunk);
   const translatedChunks = [];
 
@@ -771,10 +1110,22 @@ async function translateBody(body, locale, config) {
   }
 
   const translated = translatedChunks.join('\n\n');
-  // 分块边界可能掩盖跨块结构问题，整体再校验一次
+  // 分块边界可能掩盖跨块结构问题，整体再校验一次（此时代码块仍与原文一致）
   validateStructure(body, translated);
-  return translated;
+  if (codeMode === 'none') return translated;
+
+  const { body: withCode, warnings } = await translateCodeBlocks(
+    body,
+    translated,
+    locale,
+    config,
+    codeMode,
+  );
+  for (const warning of warnings) console.warn(`[translate] ${warning}`);
+  validateStructure(body, withCode, { codeMode });
+  return withCode;
 }
+
 
 // ---------------------------------------------------------------------------
 // 生成 / 检查
@@ -786,7 +1137,7 @@ function targetPath(source, locale, existing) {
   return join(dirname(source.filePath), `${base}.${locale}.md`);
 }
 
-async function writeTranslation(source, locale, meta, body, config, existing) {
+async function writeTranslation(source, locale, meta, body, config, existing, codeMode = 'none') {
   const data = {
     translationOf: source.permalink,
     locale,
@@ -794,6 +1145,7 @@ async function writeTranslation(source, locale, meta, body, config, existing) {
     engine: config.model,
     translatedAt: todayInShanghai(),
     reviewed: false,
+    codeMode,
     title: meta.title,
     description: meta.description,
   };
@@ -828,9 +1180,15 @@ async function runCheck(opts) {
         problems.push(`${translation.rel}: 原文已更新，译文过期`);
         continue;
       }
+      if (translation.locale !== 'zh-TW' && translation.codeMode !== 'none') {
+        const remaining = codeBlocksOf(translation.body).filter((block) => hasCJK(block.value));
+        if (remaining.length > 0) {
+          problems.push(`${translation.rel}: ${remaining.length} 个代码块仍含中文（codeMode ${translation.codeMode}）`);
+        }
+      }
       if (translation.reviewed) continue;
       try {
-        validateStructure(source.body, translation.body);
+        validateStructure(source.body, translation.body, { codeMode: translation.codeMode });
       } catch (error) {
         problems.push(`${translation.rel}: ${error.message}`);
       }
@@ -852,6 +1210,10 @@ async function runCheck(opts) {
   console.log('[translate] 全部通过');
 }
 
+function codeModeCovers(existing, requested) {
+  return (CODE_MODE_RANK[existing] ?? 0) >= (CODE_MODE_RANK[requested] ?? 0);
+}
+
 async function runGenerate(opts) {
   const { sources, byKey, issues } = await loadCorpus();
   if (issues.length > 0) {
@@ -871,13 +1233,24 @@ async function runGenerate(opts) {
     for (const locale of opts.locales) {
       const existing = byKey.get(`${source.permalink}::${locale}`);
       const upToDate = existing && existing.sourceHash === hashSource(source);
+      const codeModeMismatch = existing && !codeModeCovers(existing.codeMode, opts.codeMode);
 
-      if (existing && !opts.force) {
-        if (upToDate) {
+      if (existing && !opts.retranslate) {
+        if (upToDate && codeModeMismatch) {
+          console.log(
+            `[translate] 跳过 ${existing.rel}：代码范围 ${existing.codeMode} → ${opts.codeMode} 需要 --retranslate`,
+          );
           skipped += 1;
           continue;
         }
-        if (existing.reviewed) {
+        if (upToDate && !(existing.reviewed && opts.force)) {
+          if (opts.force) {
+            console.log(`[translate] 跳过已是最新的译文：${existing.rel}（用 --retranslate 才重翻）`);
+          }
+          skipped += 1;
+          continue;
+        }
+        if (existing.reviewed && !opts.force) {
           console.log(`[translate] 跳过 reviewed 译文：${existing.rel}（用 --force 才覆盖）`);
           skipped += 1;
           continue;
@@ -892,14 +1265,18 @@ async function runGenerate(opts) {
       const destination = targetPath(source, locale, existing);
 
       if (opts.dryRun) {
-        console.log(`[dry-run] ${action} ${locale}: ${source.rel} → ${destination}`);
+        const stats = codeStats(source.body, opts.codeMode);
+        console.log(
+          `[dry-run] ${action} ${locale}: ${source.rel} → ${destination}` +
+            `（代码块 ${stats.blocks}，可译单元 ${stats.translatable}/${stats.units}）`,
+        );
         continue;
       }
 
       try {
         const meta = await translateTitleAndDescription(source, locale, config);
-        const body = await translateBody(source.body, locale, config);
-        await writeTranslation(source, locale, meta, body, config, existing);
+        const body = await translateBody(source.body, locale, config, opts.codeMode);
+        await writeTranslation(source, locale, meta, body, config, existing, opts.codeMode);
         written += 1;
         console.log(`[translate] ${action} ${locale}: ${source.rel}`);
       } catch (error) {

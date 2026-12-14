@@ -3,27 +3,28 @@ translationOf: /distributed/Elasticsearch/
 locale: zh-TW
 sourceHash: 0eddfaf7b7eafdd60e7ed307411d510ca184bce8782ff480064722bf696228e7
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: 分散式搜尋引擎 Elasticsearch
 description: 介紹 Elasticsearch 分散式搜尋引擎的核心概念、架構設計及應用場景，適用於全文搜尋和日誌分析。
 ---
 ## 1. 什麼是 Elasticsearch
 
-[Elasticsearch](https://github.com/elastic/elasticsearch) 是基於 Apache Lucene 的分散式、RESTful 搜尋與分析引擎，是 Elastic Stack 的核心元件。它支援即時資料攝取、儲存、搜尋與分析，廣泛應用於全文搜尋、日誌分析、可觀測性與安全等領域。在 9.x 中，Elasticsearch 建構於 Lucene 10 之上，進一步提升了效能、向量搜尋能力與 AI 整合。
+[Elasticsearch](https://github.com/elastic/elasticsearch) 是基於 Apache Lucene 的分散式、RESTful 搜尋與分析引擎，是 Elastic Stack 的核心元件。它支援即時資料攝取、儲存、搜尋與分析，廣泛應用於全文搜尋、日誌分析、可觀測性和安全等領域。在 9.x 中，Elasticsearch 建構於 Lucene 10 之上，進一步提升了效能、向量搜尋能力和 AI 整合。
 
 > 分散式系統是指由多個相互連接的獨立電腦（節點）組成的系統，這些節點透過網路協作共同完成任務，而不是依賴單一中心化伺服器。分散式架構的核心目標是實現高可用性、可擴展性和容錯能力。
 
-> [Apache Lucene](https://lucene.apache.org/) 是一個開源的高效能全文搜尋引擎函式庫，以 Java 撰寫，提供強大的索引與搜尋能力。它是許多搜尋系統的底層引擎，包括 Elasticsearch。
+> [Apache Lucene](https://lucene.apache.org/) 是一個開源的高效能全文搜尋引擎函式庫，以 Java 撰寫，提供強大的索引和搜尋能力。它是許多搜尋系統的底層引擎，包括 Elasticsearch。
 
 ### 主要特性
 
-- **強大的搜尋能力**：支援全文搜尋、向量搜尋（kNN）與混合搜尋
-- **向量資料庫支援**：內建高效的近似最近鄰（ANN）搜尋，適用於 RAG 與語意搜尋，BBQ 量化預設啟用
+- **強大的搜尋能力**：支援全文搜尋、向量搜尋（kNN）和混合搜尋
+- **向量資料庫支援**：內建高效的近似最近鄰（ANN）搜尋，適用於 RAG 和語意搜尋，BBQ 量化預設啟用
 - **ES|QL 查詢語言**：管道式查詢語言，支援 LOOKUP JOIN、跨叢集查詢等進階分析
-- **資料流與時間序列最佳化**：內建 TSDB 與 LogsDB 模式，最佳化儲存與查詢
+- **資料流和時間序列最佳化**：內建 TSDB 和 LogsDB 模式，最佳化儲存和查詢
 - **失敗儲存**：資料流支援攝取失敗重新導向，提升可靠性
-- **高可用性與擴展性**：分散式架構，支援橫向擴展與即時操作
+- **高可用性和擴展性**：分散式架構，支援橫向擴展和即時操作
 
 ### 核心元件
 
@@ -53,7 +54,7 @@ PUT /books
         "dims": 768,
         "index": true,
         "similarity": "cosine",
-        "quantization": "bbq"  # 9.x 默认量化
+        "quantization": "bbq"  # 9.x 預設量化
       }
     }
   }
@@ -71,7 +72,7 @@ POST /books/_doc/1
   "embedding": [0.1, 0.2, ...]
 }
 
-# 批量索引
+# 批次索引
 POST /books/_bulk
 { "index": { "_id": "2" } }
 { "title": "Advanced Search", "author": "John Doe" }
@@ -89,7 +90,7 @@ GET /books/_search
   }
 }
 
-# 向量搜索（kNN）
+# 向量搜尋（kNN）
 GET /books/_search
 {
   "knn": {
@@ -100,7 +101,7 @@ GET /books/_search
   }
 }
 
-# 混合搜索（结合文本和向量）
+# 混合搜尋（結合文字與向量）
 GET /books/_search
 {
   "query": {
@@ -110,7 +111,7 @@ GET /books/_search
 }
 ```
 
-## 3. Elasticsearch 的進階功能
+## 3. Elasticsearch 的高階功能
 
 ### ES|QL 查詢
 
@@ -138,7 +139,7 @@ POST /_query
 9.x 中 BBQ 預設啟用，顯著降低記憶體佔用並提升查詢速度。
 
 ```bash
-# 字段定义中启用量化
+# 在欄位定義中啟用量化
 "embedding": {
   "type": "dense_vector",
   "dims": 1024,
@@ -177,14 +178,14 @@ curl -u elastic:password -XGET "https://es.example.com:9200/_cluster/health"
 - API Key（推薦用於服務間互動）
 
 ```bash
-# 创建 API Key（一次性，由拥有权限的用户创建）
+# 建立 API Key（一次性，由擁有權限的使用者建立）
 POST /_security/api_key
 {
   "name": "my-service-key",
   "role_descriptors": { }
 }
 
-# 使用时在 Header 中传递
+# 使用時在 Header 中傳遞
 Authorization: ApiKey <base64(id:api_key)>
 ```
 
@@ -210,7 +211,7 @@ PUT /books
         "dims": 768,
         "index": true,
         "similarity": "cosine",
-        "quantization": "bbq"     # 9.x 常见建议：启用量化以节约内存
+        "quantization": "bbq"     # 9.x 常見建議：啟用量化以節省記憶體
       }
     }
   }
@@ -243,7 +244,7 @@ GET /books/_search
   "query": {
     "bool": {
       "must": [
-        { "match": { "title": "搜索 相关 词" } }
+        { "match": { "title": "搜尋 相關 詞" } }
       ]
     }
   },
@@ -276,9 +277,9 @@ GET /books/_search
 對於分頁深度較大或強一致性讀取的場景，推薦使用 PIT + search_after（在多數互動場景下替代 scroll）。
 
 ```bash
-# 1) 创建 PIT（Point in Time）
+# 1) 建立 PIT（Point in Time）
 POST /books/_pit?keep_alive=1m
-# 返回 pit_id
+# 傳回 pit_id
 
 # 2) 使用 search with pit + search_after
 GET /books/_search
@@ -289,7 +290,7 @@ GET /books/_search
   "search_after": ["<last_sort_value>"]
 }
 
-# 3) 完成后关闭 PIT
+# 3) 完成後關閉 PIT
 DELETE /_pit
 {
   "id": ["<pit_id>"]
@@ -303,17 +304,17 @@ PIT 保證分頁查詢在一個一致的快照上進行，避免 deep pagination
 當查詢開銷大或需要在背景執行並稍後取回結果時使用非同步搜尋。
 
 ```bash
-# 提交异步搜索（不等待完成）
+# 提交非同步搜尋（不等待完成）
 POST /_async_search?wait_for_completion=false
 {
   "query": { "match_all": {} },
   "size": 1000
 }
 
-# 查询异步任务结果
+# 查詢非同步任務結果
 GET /_async_search/<id>
 
-# 取消任务
+# 取消任務
 DELETE /_async_search/<id>
 ```
 
@@ -378,7 +379,7 @@ POST /_query
 {
   "query": """
   FROM books
-  | WHERE title LIKE '*搜索*'
+  | WHERE title LIKE '*搜尋*'
   | STATS COUNT(*) BY author
   """
 }

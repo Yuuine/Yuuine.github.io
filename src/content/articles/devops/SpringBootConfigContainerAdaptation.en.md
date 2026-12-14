@@ -3,8 +3,9 @@ translationOf: /DevOps/SpringBootConfigContainerAdaptation/
 locale: en
 sourceHash: 2b4bf82690b8cad596093aea86a09841d3f684569363f6c48fa81579d830ea6c
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: SpringBoot Configuration Loading Mechanism and Containerization Adaptation
 description: >-
   An in-depth analysis of SpringBoot configuration loading priorities and how to
@@ -20,10 +21,10 @@ SpringBoot has a well-defined configuration file loading order, from highest to 
 2. **Java system properties** - Properties set via `-D` (e.g., `-Dserver.port=9090`)
 3. **System environment variables** - Operating system environment variables (e.g., `SERVER_PORT=9090`)
 4. **`SPRING_APPLICATION_JSON`** - Embedded JSON configuration (environment variables or system properties)
-5. **`config/` directory outside the jar package** - `./config/application.properties`
-6. **Configuration files outside the jar package** - `./application.properties`
-7. **`config/` directory inside the jar package** - `classpath:/config/application.properties`
-8. **Configuration files inside the jar package** - `classpath:/application.properties` (default)
+5. **`config/` directory outside the jar** - `./config/application.properties`
+6. **Configuration files outside the jar** - `./application.properties`
+7. **`config/` directory inside the jar** - `classpath:/config/application.properties`
+8. **Configuration files inside the jar** - `classpath:/application.properties` (default)
 9. **`@PropertySource` annotation** - Custom property files specified via the annotation
 10. **Default properties** - Set via `SpringApplication.setDefaultProperties`
 
@@ -39,7 +40,7 @@ SpringBoot supports multiple configuration file formats (from highest to lowest 
 SpringBoot implements configuration property binding in the following ways:
 
 - **@Value annotation**: Directly injects a single property value
-- **@ConfigurationProperties annotation**: Binds configuration properties to an object in bulk
+- **@ConfigurationProperties annotation**: Batch-binds configuration properties to an object
 - **@PropertySource annotation**: Specifies a custom property file
 
 ## II. Configuration Adaptation in Containerized Environments
@@ -49,7 +50,7 @@ SpringBoot implements configuration property binding in the following ways:
 In containerized environments, environment variables are the primary means of configuration management:
 
 ```yaml
-# Docker Compose 中使用环境变量
+# Using environment variables in Docker Compose
 services:
   app:
     image: my-springboot-app:latest
@@ -77,13 +78,13 @@ spring:
 
 #### **Configuration File Mounting**
 ```dockerfile
-# 通过挂载卷方式加载配置
+# Load configuration by mounting a volume
 docker run -v /host/config:/app/config my-springboot-app
 ```
 
 ### 2.3 Configuration Encryption and Security
 
-Security configuration management in containerized environments:
+Secure configuration management in containerized environments:
 
 - **Sensitive Information Encryption**: Use tools such as Jasypt to encrypt sensitive configurations
 - **Key Management**: Use Kubernetes Secrets or HashiCorp Vault
@@ -97,11 +98,11 @@ It is recommended to separate configuration files by environment:
 
 ```
 config/
-├── application.yml                 # 公共配置
-├── application-dev.yml             # 开发环境
-├── application-test.yml            # 测试环境
-├── application-prod.yml            # 生产环境
-└── application-docker.yml          # 容器化环境
+├── application.yml                 # Common configuration
+├── application-dev.yml             # Development environment
+├── application-test.yml            # Test environment
+├── application-prod.yml            # Production environment
+└── application-docker.yml          # Containerized environment
 ```
 
 ### 3.2 Configuration Validation
@@ -129,7 +130,7 @@ public class AppConfig {
 Implement configuration hot reload in a containerized environment:
 
 - **Spring Cloud Config**: Centralized configuration management
-- **Spring Cloud Bus**: Configuration change notification
+- **Spring Cloud Bus**: Configuration change notifications
 - **Kubernetes ConfigMap**: Dynamic configuration mounting
 
 ## IV. Monitoring and Debugging
@@ -151,10 +152,10 @@ management:
 Debug configuration issues in a containerized environment:
 
 ```bash
-# 查看当前环境配置
+# View current environment configuration
 curl http://localhost:8080/actuator/env
 
-# 刷新配置（需要 spring-boot-starter-actuator）
+# Refresh configuration (requires spring-boot-starter-actuator)
 curl -X POST http://localhost:8080/actuator/refresh
 ```
 

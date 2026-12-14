@@ -3,8 +3,9 @@ translationOf: /DevOps/Docker/
 locale: zh-TW
 sourceHash: d2f109e28d732025aeab91c2a876b6e93a9f2bbcd492ebdc0b086284350aa8ce
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: Docker 容器化入門
 description: Docker 容器化入門指南，從基礎概念到實戰操作，幫助你快速掌握容器化技術。
 ---
@@ -12,12 +13,12 @@ description: Docker 容器化入門指南，從基礎概念到實戰操作，幫
 
 ### 1. 簡介
 
-**容器化**（Containerization）是一種**作業系統層級虛擬化技術**，它允許將應用程式及其完整的執行環境（包括程式碼、二進位檔、函式庫、設定檔等）打包到一個輕量級、可攜式、自包含的執行單元中，這個單元稱為**容器**（Container）。
+**容器化**（Containerization）是一種**作業系統級虛擬化技術**，它允許將應用程式及其完整的執行環境（包括程式碼、二進位檔、函式庫、設定檔等）打包到一個輕量級、可攜式、自包含的執行單元中，這個單元稱為**容器**（Container）。
 
 與傳統虛擬機（Virtual Machine, VM）不同，容器**不模擬硬體，也不包含完整的客體作業系統**。相反地，容器直接執行在宿主機的作業系統核心之上，透過核心提供的機制實現**行程隔離**和**資源限制**。其核心技術包括：
 
 - **Namespaces**（命名空間）：  
-  提供隔離檢視，使每個容器擁有獨立的行程 ID、網路介面、掛載點、使用者 ID 和主機名稱等。例如，`pid` namespace 隔離行程清單，`net`namespace 隔離網路堆疊。
+  提供隔離檢視，使每個容器擁有獨立的行程 ID、網路介面、掛載點、使用者 ID 和主機名稱等。例如，`pid` namespace 隔離行程列表，`net`namespace 隔離網路堆疊。
 
 - **Control Groups**(cgroups)：  
   限制、記錄和隔離行程群組對 CPU、記憶體、磁碟 I/O 和網路頻寬等系統資源的使用，防止某個容器耗盡宿主機資源。
@@ -57,7 +58,7 @@ description: Docker 容器化入門指南，從基礎概念到實戰操作，幫
 
 ---
 
-容器化是一種以**應用程式為中心**的交付與執行範式，透過作業系統層級隔離機制，實現了**輕量、可攜、一致、高效**的軟體部署。
+容器化是一種以**應用程式為中心**的交付與執行範式，透過作業系統級隔離機制，實現了**輕量、可攜、一致、高效**的軟體部署。
 
 > 容器不是「更小的虛擬機」，而是**將應用程式與其執行契約明確宣告並封裝的工程實踐**。
 
@@ -67,15 +68,15 @@ description: Docker 容器化入門指南，從基礎概念到實戰操作，幫
 
 ### 2.1 Docker 簡介
 
-**Docker** 是一個開源的**容器化平台**，用於將應用程式及其所有相依性（包括程式碼、執行環境、系統工具、函式庫和設定）打包到一個標準化的、可攜式的**容器**（Container）中，從而實現「**一次建置，隨處執行**」（Build Once, Run Anywhere）。
+**Docker** 是一個開源的**容器化平台**，用於將應用程式及其所有依賴（包括程式碼、執行環境、系統工具、函式庫和設定）打包到一個標準化的、可攜式的**容器**（Container）中，從而實現「**一次建置，隨處執行**」（Build Once, Run Anywhere）。
 
-Docker 於 2013 年首次發布，迅速成為容器化技術的事實標準。它不僅提供了容器執行環境，還提供了一整套生態系統，包括映像檔建置、容器編排、服務探索等功能，極大地簡化了應用程式的開發、測試和部署流程。
+Docker 於 2013 年首次發布，迅速成為容器化技術的事實標準。它不僅提供了容器執行環境，還提供了一整套生態系統，包括映像建置、容器編排、服務探索等功能，極大地簡化了應用程式的開發、測試和部署流程。
 
 Docker 的核心價值在於：
 
-- **簡化部署**：將應用程式及其相依性打包到輕量級、可攜式的容器中
+- **簡化部署**：將應用程式及其依賴打包到輕量級、可攜式的容器中
 - **環境一致性**：確保應用程式在開發、測試、生產環境中的行為一致
-- **資源利用率**：相較於虛擬機，容器共享主機核心，資源開銷更小
+- **資源利用率**：相比虛擬機，容器共享主機核心，資源開銷更小
 - **快速啟動**：容器啟動時間通常在秒級，適合彈性伸縮場景
 
 ### 2.2 Docker 核心元件
@@ -86,7 +87,7 @@ Docker 系統由多個核心元件構成，形成了完整的容器化生態系�
 
 - **定義**：Docker 的核心守護程序，負責容器的生命週期管理
 - **功能**：
-    - 映像檔建置與管理（build, pull, push）
+    - 映像建置與管理（build, pull, push）
     - 容器建立與執行（run, start, stop）
     - 網路與儲存管理
     - 安全策略執行
@@ -95,20 +96,20 @@ Docker 系統由多個核心元件構成，形成了完整的容器化生態系�
     - **REST API**：定義與 Docker 守護程序通訊的介面
     - **Client**：命令列工具（docker CLI），向守護程序發送請求
 
-#### 2.2.2 **Docker Images**（映像檔）
+#### 2.2.2 **Docker Images**（映像）
 
 - **定義**：唯讀範本，包含執行應用程式所需的所有內容（程式碼、執行環境、函式庫、環境變數、設定檔）
 - **特性**：
     - **分層儲存**：基於 Union File System，每層代表一次變更
-    - **可共享**：多個映像檔可共享公共層，節省儲存空間
-    - **不可變性**：映像檔一旦建置，內容無法修改，只能基於其建置新映像檔
-- **映像檔識別**：
+    - **可共享**：多個映像可共享公共層，節省儲存空間
+    - **不可變性**：映像一旦建置，內容無法修改，只能基於其建置新映像
+- **映像標識**：
     - 格式：`[registry/][namespace/]repository[:tag]`
     - 範例：`nginx:latest`、`mycompany/myapp:v1.2.3`
 
 #### 2.2.3 **Docker Containers**（容器）
 
-- **定義**：映像檔的執行實例，是真正執行應用程式的實體
+- **定義**：映像的執行實例，是真正執行應用程式的實體
 - **生命週期**：
     - 建立（create）→ 啟動（start）→ 執行（running）→ 停止（stop）→ 刪除（rm）
 - **特性**：
@@ -116,55 +117,55 @@ Docker 系統由多個核心元件構成，形成了完整的容器化生態系�
     - **資源限制**：可透過 cgroups 控制 CPU、記憶體、I/O 使用
     - **臨時性**：除非使用資料卷，否則容器刪除後資料遺失
 
-#### 2.2.4 **Docker Registry**（映像檔倉庫）
+#### 2.2.4 **Docker Registry**（映像倉庫）
 
-- **作用**：儲存和分發 Docker 映像檔的中央倉庫
+- **作用**：儲存和分發 Docker 映像的中央倉庫
 - **類型**：
     - **公共倉庫**：Docker Hub（官方）、Quay.io
     - **私有倉庫**：Harbor、Docker Trusted Registry、自建倉庫
-    - **雲端廠商倉庫**：AWS ECR、Google GCR、Azure ACR
+    - **雲廠商倉庫**：AWS ECR、Google GCR、Azure ACR
 - **功能**：
-    - 映像檔版本管理（標籤系統）
+    - 映像版本管理（標籤系統）
     - 存取控制與安全掃描
-    - 映像檔快取與加速
+    - 映像快取與加速
 
-### 2.3 Docker 映像檔建置機制
+### 2.3 Docker 映像建置機制
 
-Docker 映像檔的建置基於**分層儲存**和**寫時複製**（Copy-on-Write）機制，這是其高效性的核心：
+Docker 映像的建置基於**分層儲存**和**寫時複製**（Copy-on-Write）機制，這是其高效性的核心：
 
-#### 2.3.1 **映像檔分層結構**
+#### 2.3.1 **映像分層結構**
 
 ```text
 ┌─────────────────┐  
-│    Container    │  ← 容器层（可写）
+│    Container    │  ← 容器層（可寫）
 ├─────────────────┤
-│    Layer N      │  ← 应用层（只读）
+│    Layer N      │  ← 應用層（唯讀）
 ├─────────────────┤
-│    Layer N-1    │  ← 运行时层（只读）
+│    Layer N-1    │  ← 執行階段層（唯讀）
 ├─────────────────┤
-│    Layer ...    │  ← 依赖层（只读）
+│    Layer ...    │  ← 相依層（唯讀）
 ├─────────────────┤
-│    Layer 1      │  ← 基础系统层（只读）
+│    Layer 1      │  ← 基礎系統層（唯讀）
 ├─────────────────┤
-│    Base Layer   │  ← 操作系统层（只读）
+│    Base Layer   │  ← 作業系統層（唯讀）
 └─────────────────┘
 ```
 
 - **基礎層**：通常是作業系統（如 Ubuntu、Alpine Linux）
-- **中間層**：安裝相依套件、執行環境
+- **中間層**：安裝依賴套件、執行環境
 - **應用層**：應用程式程式碼與設定
 - **容器層**：執行時產生的修改（臨時）
 
 #### 2.3.2 **Dockerfile 指令詳解**
 
-Dockerfile 是建置映像檔的文字檔，包含一系列建置指令：
+Dockerfile 是建置映像的文字檔，包含一系列建置指令：
 
 | 指令             | 作用                | 範例                                              |
 |----------------|-------------------|-------------------------------------------------|
-| **FROM**       | 指定基礎映像檔            | `FROM ubuntu:20.04`                             |
+| **FROM**       | 指定基礎映像            | `FROM ubuntu:20.04`                             |
 | **RUN**        | 執行命令並建立新層         | `RUN apt-get update && apt-get install -y curl` |
-| **COPY**       | 從本機複製檔案到映像檔        | `COPY . /app`                                   |
-| **ADD**        | 進階複製（支援 URL、自動解壓縮） | `ADD app.tar.gz /app/`                          |
+| **COPY**       | 從本機複製檔案到映像        | `COPY . /app`                                   |
+| **ADD**        | 進階複製（支援 URL、自動解壓） | `ADD app.tar.gz /app/`                          |
 | **CMD**        | 指定容器啟動時的預設命令      | `CMD ["python", "app.py"]`                      |
 | **ENTRYPOINT** | 設定容器啟動進入點         | `ENTRYPOINT ["/usr/local/bin/python"]`          |
 | **ENV**        | 設定環境變數            | `ENV NODE_ENV=production`                       |
@@ -177,21 +178,21 @@ Dockerfile 是建置映像檔的文字檔，包含一系列建置指令：
 
 Docker 在建置過程中運用快取機制提升效率：
 
-- **快取原理**：每條指令會與前一層進行比較，若完全一致則重複使用快取
+- **快取原理**：每條指令會與前一層進行比較，若完全一致則重用快取
 - **最佳化策略**：
     - 將變化較少的層放在 Dockerfile 前面
-    - 將 `COPY package.json .` 和 `RUN npm install` 放在一起，利用相依性快取
+    - 將 `COPY package.json .` 和 `RUN npm install` 放在一起，利用依賴快取
     - 使用 `.dockerignore` 檔案排除不必要的檔案
-    - 採用多階段建置（Multi-stage Build）減少最終映像檔大小
+    - 採用多階段建置（Multi-stage Build）減少最終映像大小
 
 ### 2.4 Docker 網路機制
 
 Docker 提供多種網路模式以滿足不同場景需求：
 
-#### 2.4.1 **內建網路驅動程式**
+#### 2.4.1 **內建網路驅動**
 
 - **Bridge**（橋接網路）：
-    - 預設網路模式，容器透過虛擬網路橋接器連接
+    - 預設網路模式，容器透過虛擬網路橋連接
     - 容器間可透過 IP 通訊，外部需連接埠對應存取
     - 適用於單機部署場景
 
@@ -264,26 +265,26 @@ graph LR
 |--------------------|------------|---------------------------------------|
 | **docker run**     | 建立並啟動容器    | `docker run -d -p 80:80 nginx`        |
 | **docker start**   | 啟動已停止的容器    | `docker start container_name`         |
-| **docker stop**    | 優雅地停止容器     | `docker stop container_name`          |
+| **docker stop**    | 優雅停止容器     | `docker stop container_name`          |
 | **docker kill**    | 強制終止容器     | `docker kill container_name`          |
-| **docker ps**      | 檢視執行中的容器    | `docker ps -a` (檢視所有)                 |
+| **docker ps**      | 查看執行中的容器    | `docker ps -a` (查看所有)                 |
 | **docker exec**    | 在執行中的容器內執行指令 | `docker exec -it container_name bash` |
-| **docker logs**    | 檢視容器日誌     | `docker logs -f container_name`       |
-| **docker inspect** | 檢視容器詳細資訊   | `docker inspect container_name`       |
+| **docker logs**    | 查看容器日誌     | `docker logs -f container_name`       |
+| **docker inspect** | 查看容器詳細資訊   | `docker inspect container_name`       |
 
 #### 3.1.3 **資源限制與監控**
 
 Docker 提供多種資源限制選項：
 
 ```bash
-# 限制 CPU 和内存
-# --memory-swap 设置的是 内存+swap 的总量，1g - 512m = 512m swap
+# 限制 CPU 和記憶體
+# --memory-swap 設定的是 記憶體+swap 的總量，1g - 512m = 512m swap
 docker run -m 512m --cpus=1.5 --memory-swap=1g myapp
 
-# 限制磁盘 I/O
+# 限制磁碟 I/O
 docker run --blkio-weight=300 myapp
 
-# 查看容器资源使用情况
+# 查看容器資源使用情況
 docker stats container_name
 ```
 
@@ -292,13 +293,13 @@ docker stats container_name
 #### 3.2.1 **自訂網路操作**
 
 ```bash
-# 创建自定义桥接网络
+# 建立自訂橋接網路
 docker network create --driver bridge mynetwork
 
-# 容器连接到网络
+# 容器連線到網路
 docker run --network mynetwork myapp
 
-# 查看网络列表
+# 檢視網路清單
 docker network ls
 ```
 
@@ -307,7 +308,7 @@ docker network ls
 #### 3.3.1 **資料卷操作**
 
 ```bash
-# 创建并使用数据卷
+# 建立並使用資料卷
 docker volume create mydata
 docker run -v mydata:/app/data myapp
 ```
@@ -315,13 +316,13 @@ docker run -v mydata:/app/data myapp
 #### 3.3.2 **綁定掛載操作**
 
 ```bash
-# 绑定挂载示例
+# 綁定掛載範例
 docker run -v /host/path:/container/path myapp
 ```
 
 #### 3.3.3 **tmpfs 掛載操作**
 
 ```bash
-# tmpfs 挂载示例
+# tmpfs 掛載範例
 docker run --tmpfs /tmp:rw,noexec,nosuid,size=100m myapp
 ```

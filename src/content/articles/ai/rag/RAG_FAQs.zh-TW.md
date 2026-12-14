@@ -3,10 +3,11 @@ translationOf: /ai/rag/RAG_FAQs/
 locale: zh-TW
 sourceHash: 02418006c974969e58b95924ba4518079916cfa54aac015891affeecaffc588f
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: RAG 常見問題
-description: RAG（檢索增強生成）常見問題解答，涵蓋工作流程、離線建置、線上推論等核心概念。
+description: RAG（檢索增強生成）常見問題解答，涵蓋工作流程、離線建構、線上推論等核心概念。
 ---
 ## 一、RAG 的工作流程
 
@@ -14,9 +15,9 @@ RAG 的整體流程可以分為 **離線建構** 和 **線上推論**兩個階�
 
 ### 1. 離線階段（知識庫建構）
 
-1. **文件蒐集與清洗**
+1. **文件蒐集與清理**
 
-    * 蒐集結構化或非結構化文件（PDF、Markdown、資料庫等）
+    * 收集結構化或非結構化文件（PDF、Markdown、資料庫等）
     * 去噪、去重、統一格式
 
 2. **文件切分（Chunking）**
@@ -34,7 +35,7 @@ RAG 的整體流程可以分為 **離線建構** 和 **線上推論**兩個階�
 
 ### 2. 線上階段（問答流程）
 
-1. **使用者問題預處理**
+1. **使用者問題前處理**
 
     * 問題改寫、擴展、消歧
 
@@ -67,19 +68,19 @@ RAG 的整體流程可以分為 **離線建構** 和 **線上推論**兩個階�
 ### 2. 混合檢索的整體流程
 
 ```text
-用户问题
+使用者問題
    ↓
-Query 预处理
+Query 預處理
    ↓
-并行召回
-   ├─ 向量检索（Embedding + 向量库）
-   └─ 关键词检索（BM25）
+並行召回
+   ├─ 向量檢索（Embedding + 向量庫）
+   └─ 關鍵詞檢索（BM25）
    ↓
-候选结果合并
+候選結果合併
    ↓
 融合排序（Score Fusion）
    ↓
-TopK 文档
+TopK 文件
 ```
 
 ---
@@ -148,7 +149,7 @@ final_score = α * vector_score + β * bm25_score
 
 核心演算法
 ```java
-double k = 60.0; // 平滑常数
+double k = 60.0; // 平滑常數
 Map<String, Double> fusedScores = new HashMap<>();
 
 for (List<SearchResult> results : allChannels) {
@@ -158,7 +159,7 @@ for (List<SearchResult> results : allChannels) {
     }
 }
 
-// 按分数排序，取 TopN
+// 按分數排序，取 TopN
 List<SearchResult> finalResults = fusedScores.entrySet().stream()
         .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
         .limit(topN)
@@ -204,7 +205,7 @@ List<SearchResult> finalResults = fusedScores.entrySet().stream()
 
 * 不僅依賴向量檢索，還可以加入：
 
-    * 關鍵字檢索（BM25 / Elasticsearch）
+    * 關鍵詞檢索（BM25 / Elasticsearch）
     * 結構化屬性 / 標籤 / 時間
 * 候選集合併（去重 + Score 融合）
 * **效果**：提高召回率

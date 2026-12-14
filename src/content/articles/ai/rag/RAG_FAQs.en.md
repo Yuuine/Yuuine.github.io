@@ -3,12 +3,13 @@ translationOf: /ai/rag/RAG_FAQs/
 locale: en
 sourceHash: 02418006c974969e58b95924ba4518079916cfa54aac015891affeecaffc588f
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: RAG Frequently Asked Questions
 description: >-
   Answers to frequently asked questions about RAG (Retrieval-Augmented
-  Generation), covering core concepts such as workflows, offline construction,
+  Generation), covering core concepts such as workflow, offline construction,
   and online inference.
 ---
 ## I. RAG Workflow
@@ -24,8 +25,8 @@ The overall RAG process can be divided into two stages: **offline construction**
 
 2. **Document Chunking**
 
-    * Split documents into segments by semantics or length
-    * Can incorporate titles and section information as context
+    * Split documents into chunks by semantics or length
+    * Titles and section information can be included as context
 
 3. **Embedding**
 
@@ -47,16 +48,16 @@ The overall RAG process can be divided into two stages: **offline construction**
 
 3. **Similarity Retrieval (Recall)**
 
-    * Perform TopK similarity search in the vector database or KNN + BM25 hybrid retrieval
-    * Can combine keywords or structured conditions for multi-route recall
+    * Perform TopK similarity search in the vector database or hybrid KNN + BM25 retrieval
+    * Combine keyword or structured conditions for multi-route recall
 
 4. **Context Construction**
 
     * Organize the recalled documents into a context prompt
 
-5. **LLM Generation**
+5. **Large Model Generation**
 
-    * Input the prompt into the LLM
+    * Input the prompt into the large model
     * Generate the final answer
 
 ## II. Hybrid Search
@@ -70,19 +71,19 @@ The overall RAG process can be divided into two stages: **offline construction**
 ### 2. Overall workflow of hybrid search
 
 ```text
-用户问题
+User question
    ↓
-Query 预处理
+Query preprocessing
    ↓
-并行召回
-   ├─ 向量检索（Embedding + 向量库）
-   └─ 关键词检索（BM25）
+Parallel recall
+   ├─ Vector retrieval (Embedding + vector store)
+   └─ Keyword retrieval (BM25)
    ↓
-候选结果合并
+Candidate result merging
    ↓
-融合排序（Score Fusion）
+Score fusion ranking (Score Fusion)
    ↓
-TopK 文档
+TopK documents
 ```
 
 ---
@@ -103,9 +104,9 @@ TopK 文档
 
 ### 3. Result Fusion
 
-#### 1. Why Can't Results Be Concatenated Directly?
+#### 1. Why Can't We Just Concatenate the Results?
 
-* Scores from different retrieval channels are on different scales
+* The scores from each retrieval channel are on different scales
 * Results from different retrieval channels cannot be compared by ranking
 
 #### 2. Common Fusion Methods
@@ -120,27 +121,27 @@ final_score = α * vector_score + β * bm25_score
 
 ##### Method 2: Rank Fusion (RRF)
 
-* Based on ranking rather than scores
+* Based on rank rather than score
 * Insensitive to scores
 
 ##### Method 3: Rerank Model
 
 * Hybrid recall → Rerank fine-ranking
 
-> Hybrid retrieval runs vector retrieval and keyword retrieval in parallel, supplementing semantic recall with exact matching capability, and obtains the final result through fusion ranking or Rerank.
+> Hybrid retrieval runs vector retrieval and keyword retrieval in parallel, supplementing semantic recall with exact-matching capability while preserving semantic recall, and obtains the final results through fusion ranking or Rerank.
 
 ---
 
 ### RRF
 
-* **RRF (Reciprocal Rank Fusion)** is a **result fusion algorithm** used to **fuse candidates by rank** obtained from multiple retrieval paths (vector retrieval, keyword retrieval, etc.) to produce the final ranking result.
+* **RRF (Reciprocal Rank Fusion)** is a **result fusion algorithm** used to **fuse candidate documents by rank** obtained from multiple retrieval paths (vector retrieval, keyword retrieval, etc.) to produce the final ranking result.
 * Core idea: **Documents ranked higher contribute more, but it does not strongly depend on the absolute values of scores**.
 
 The main reasons for choosing RRF are as follows:
-1. TopK rankings are relatively stable and less susceptible to interference from anomalous scores
+1. TopK rankings are relatively stable and not easily disturbed by anomalous scores
 2. Simple to implement and stable in effect
 
-> RRF is often used for **coarse recall fusion**, and the result is then sent to Rerank for fine-ranking.
+> RRF is often used for **coarse recall fusion**, and the results are then sent to Rerank for fine-ranking.
 
 Implementation approach reference
 
@@ -151,7 +152,7 @@ Implementation approach reference
 
 Core algorithm
 ```java
-double k = 60.0; // 平滑常数
+double k = 60.0; // smoothing constant
 Map<String, Double> fusedScores = new HashMap<>();
 
 for (List<SearchResult> results : allChannels) {
@@ -161,7 +162,7 @@ for (List<SearchResult> results : allChannels) {
     }
 }
 
-// 按分数排序，取 TopN
+// sort by score, take TopN
 List<SearchResult> finalResults = fusedScores.entrySet().stream()
         .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
         .limit(topN)
@@ -173,16 +174,16 @@ List<SearchResult> finalResults = fusedScores.entrySet().stream()
 
 ## IV. How to Optimize RAG to Improve Recall
 
-The essence of improving recall is to ensure that the user's question and the relevant documents in the knowledge base are retrieved as much as possible.
+The essence of improving recall is to ensure that documents relevant to user questions in the knowledge base are recalled as much as possible.
 
-The optimization points are mainly concentrated in six aspects: **query rewriting, vector quality, document chunking, retrieval strategy, TopK adjustment, and multi-route retrieval**.
+Optimization points are mainly concentrated in six aspects: **query rewriting, vector quality, document chunking, retrieval strategy, TopK adjustment, and multi-route retrieval**.
 
 ---
 
 ### 1. Query Rewrite / Expansion
 
 * User questions are usually too short, colloquial, or contain references ("it", "this")
-* Expand queries through an LLM or rules:
+* Expand queries through LLMs or rules:
 
     * Original question → multiple rewritten queries
     * Add synonyms and contextual information
@@ -192,7 +193,7 @@ The optimization points are mainly concentrated in six aspects: **query rewritin
 
 * Use an embedding model in the same language/domain as the documents
 * Perform synonym mapping for proper nouns and business terms
-* Ensure that query vectors and document vectors are in the same semantic space
+* Ensure query vectors and document vectors are in the same semantic space
 * **Effect**: Reduces missed detections in semantic matching
 
 ### 3. Document Chunking Strategy
@@ -200,7 +201,7 @@ The optimization points are mainly concentrated in six aspects: **query rewritin
 * Document chunks too large → similarity is diluted
 * Document chunks too small → semantics are incomplete
 * For Chinese, 300–800 characters is a commonly used range
-* Preserve title and section information, and add overlap
+* Preserve titles and section information, and add overlap
 * **Effect**: Improves the hit rate of semantic recall
 
 ### 4. Hybrid / Mixed Retrieval
@@ -215,11 +216,11 @@ The optimization points are mainly concentrated in six aspects: **query rewritin
 ### 5. TopK Adjustment and Recall Optimization
 
 * The TopK for vector retrieval should not be too small
-* A slightly larger candidate set → subsequent Rerank fine ranking
+* A slightly larger candidate set → subsequent Rerank for fine ranking
 * Combine filtering conditions (such as time and category) to reduce noise
 * **Effect**: More relevant documents enter the candidate set, improving recall
 
 ### 6. Other Optimization Methods
 
 * **Embedding fine-tuning**: Use business Q&A data for vector fine-tuning
-* **Cache hot query results**: Ensure that repeated queries do not miss documents
+* **Cache hot query results**: Ensure repeated queries do not miss documents

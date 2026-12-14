@@ -3,8 +3,9 @@ translationOf: /distributed/Elasticsearch/
 locale: en
 sourceHash: 0eddfaf7b7eafdd60e7ed307411d510ca184bce8782ff480064722bf696228e7
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: Distributed Search Engine Elasticsearch
 description: >-
   Introduces the core concepts, architecture design, and application scenarios
@@ -13,7 +14,7 @@ description: >-
 ---
 ## 1. What Is Elasticsearch
 
-[Elasticsearch](https://github.com/elastic/elasticsearch) is a distributed, RESTful search and analytics engine based on Apache Lucene and the core component of the Elastic Stack. It supports real-time data ingestion, storage, search, and analytics, and is widely used in full-text search, log analysis, observability, security, and other fields. In 9.x, Elasticsearch is built on Lucene 10, further improving performance, vector search capabilities, and AI integration.
+[Elasticsearch](https://github.com/elastic/elasticsearch) is a distributed, RESTful search and analytics engine based on Apache Lucene and the core component of the Elastic Stack. It supports real-time data ingestion, storage, search, and analytics, and is widely used in full-text search, log analysis, observability, and security. In 9.x, Elasticsearch is built on Lucene 10, further improving performance, vector search capabilities, and AI integration.
 
 > A distributed system is a system composed of multiple interconnected independent computers (nodes) that collaborate over a network to complete tasks, rather than relying on a single centralized server. The core goals of a distributed architecture are high availability, scalability, and fault tolerance.
 
@@ -24,9 +25,9 @@ description: >-
 - **Powerful search capabilities**: Supports full-text search, vector search (kNN), and hybrid search
 - **Vector database support**: Built-in efficient approximate nearest neighbor (ANN) search, suitable for RAG and semantic search, with BBQ quantization enabled by default
 - **ES|QL query language**: A piped query language that supports advanced analytics such as LOOKUP JOIN and cross-cluster queries
-- **Data streams and time series optimization**: Built-in TSDB and LogsDB modes that optimize storage and queries
-- **Failure store**: Data streams support redirection of ingestion failures, improving reliability
-- **High availability and scalability**: Distributed architecture that supports horizontal scaling and real-time operations
+- **Data streams and time series optimization**: Built-in TSDB and LogsDB modes to optimize storage and queries
+- **Failure store**: Data streams support redirection of ingestion failures to improve reliability
+- **High availability and scalability**: Distributed architecture with support for horizontal scaling and real-time operations
 
 ### Core Components
 
@@ -56,7 +57,7 @@ PUT /books
         "dims": 768,
         "index": true,
         "similarity": "cosine",
-        "quantization": "bbq"  # 9.x 默认量化
+        "quantization": "bbq"  # 9.x default quantization
       }
     }
   }
@@ -74,7 +75,7 @@ POST /books/_doc/1
   "embedding": [0.1, 0.2, ...]
 }
 
-# 批量索引
+# Batch indexing
 POST /books/_bulk
 { "index": { "_id": "2" } }
 { "title": "Advanced Search", "author": "John Doe" }
@@ -92,7 +93,7 @@ GET /books/_search
   }
 }
 
-# 向量搜索（kNN）
+# Vector search (kNN)
 GET /books/_search
 {
   "knn": {
@@ -103,7 +104,7 @@ GET /books/_search
   }
 }
 
-# 混合搜索（结合文本和向量）
+# Hybrid search (combining text and vectors)
 GET /books/_search
 {
   "query": {
@@ -113,9 +114,9 @@ GET /books/_search
 }
 ```
 
-## 3. Advanced Features of Elasticsearch
+## 3. Advanced features of Elasticsearch
 
-### ES|QL Queries
+### ES|QL queries
 
 ES|QL supports piped queries, LOOKUP JOIN, and cross-cluster search (CCS).
 
@@ -136,12 +137,12 @@ POST /_query
 }
 ```
 
-### Vector Quantization (BBQ)
+### Vector quantization (BBQ)
 
 In 9.x, BBQ is enabled by default, significantly reducing memory usage and improving query speed.
 
 ```bash
-# 字段定义中启用量化
+# Enable quantization in field definitions
 "embedding": {
   "type": "dense_vector",
   "dims": 1024,
@@ -153,7 +154,7 @@ In 9.x, BBQ is enabled by default, significantly reducing memory usage and impro
 
 ### Data Streams
 
-Suitable for logs and time series, with support for failed store.
+Suitable for logs and time series, with support for failure stores.
 
 ```bash
 PUT _data_stream/my-logs
@@ -166,7 +167,7 @@ PUT _data_stream/my-logs
 
 ### 4. ES 9.x
 
-#### 4.1 Authentication and Security (HTTP header examples)
+#### 4.1 Authentication and security (HTTP header examples)
 
 ES clusters are usually deployed in protected environments and require authentication. Common methods include Basic, Bearer token, API Key, etc.:
 
@@ -180,14 +181,14 @@ curl -u elastic:password -XGET "https://es.example.com:9200/_cluster/health"
 - API Key (recommended for service-to-service interaction)
 
 ```bash
-# 创建 API Key（一次性，由拥有权限的用户创建）
+# Create API Key (one-time, created by a user with permission)
 POST /_security/api_key
 {
   "name": "my-service-key",
   "role_descriptors": { }
 }
 
-# 使用时在 Header 中传递
+# Pass in the Header when using
 Authorization: ApiKey <base64(id:api_key)>
 ```
 
@@ -197,7 +198,7 @@ Authorization: ApiKey <base64(id:api_key)>
 Authorization: Bearer <access_token>
 ```
 
-#### 4.2 Indexing and Mapping (Vector Fields and Quantization)
+#### 4.2 Indexing and mapping (vector fields and quantization)
 
 In 9.x, vector search capabilities continue to be enhanced, and BBQ (block-based quantization) is enabled by default in many scenarios, significantly reducing memory and improving approximate nearest neighbor (ANN) retrieval performance.
 
@@ -213,16 +214,16 @@ PUT /books
         "dims": 768,
         "index": true,
         "similarity": "cosine",
-        "quantization": "bbq"     # 9.x 常见建议：启用量化以节约内存
+        "quantization": "bbq"     # Common recommendation for 9.x: enable quantization to save memory
       }
     }
   }
 }
 ```
 
-Note: Vector field indexing usually consumes considerable resources; in production, you need to make trade-offs based on query throughput and accuracy (dims, num_candidates, quantization parameters, etc.).
+Note: Vector field indexing usually consumes considerable resources; in production, you need to trade off based on query throughput and accuracy (dims, num_candidates, quantization parameters, etc.).
 
-#### 4.3 Vector (kNN) Retrieval and Hybrid Retrieval Examples
+#### 4.3 Vector (kNN) retrieval and hybrid retrieval examples
 
 - Pure vector kNN query:
 
@@ -238,7 +239,7 @@ GET /books/_search
 }
 ```
 
-- Hybrid retrieval (vector + text scoring): A common approach is to combine vector retrieval scores and text retrieval scores (script_score / rescore) to achieve better ranking.
+- Hybrid retrieval (vector + text scoring): a common approach is to combine vector retrieval scores and text retrieval scores (script_score / rescore) to achieve better ranking.
 
 ```bash
 GET /books/_search
@@ -246,7 +247,7 @@ GET /books/_search
   "query": {
     "bool": {
       "must": [
-        { "match": { "title": "搜索 相关 词" } }
+        { "match": { "title": "Search related words" } }
       ]
     }
   },
@@ -272,18 +273,18 @@ GET /books/_search
 }
 ```
 
-(In actual production, vector scores are often normalized and then combined with text scores using weights.)
+(In actual production, vector scores are often normalized and then combined with text scores using weights)
 
-#### 4.4 High-Throughput Retrieval: Point-in-Time (PIT) + search_after
+#### 4.4 High-throughput retrieval: Point-in-Time (PIT) + search_after
 
-For scenarios with deep pagination or strongly consistent reads, it is recommended to use PIT + search_after (replacing scroll in most interactive scenarios).
+For scenarios with deep pagination or strongly consistent reads, PIT + search_after is recommended (replacing scroll in most interactive scenarios).
 
 ```bash
-# 1) 创建 PIT（Point in Time）
+# 1) Create PIT (Point in Time)
 POST /books/_pit?keep_alive=1m
-# 返回 pit_id
+# Return pit_id
 
-# 2) 使用 search with pit + search_after
+# 2) Use search with pit + search_after
 GET /books/_search
 {
   "pit": { "id": "<pit_id>" , "keep_alive": "1m" },
@@ -292,35 +293,35 @@ GET /books/_search
   "search_after": ["<last_sort_value>"]
 }
 
-# 3) 完成后关闭 PIT
+# 3) Close PIT after completion
 DELETE /_pit
 {
   "id": ["<pit_id>"]
 }
 ```
 
-PIT ensures that paginated queries are performed on a consistent snapshot, avoiding instability caused by deep pagination.
+PIT ensures that paginated queries run on a consistent snapshot, avoiding instability caused by deep pagination.
 
 #### 4.5 Async Search
 
 Use asynchronous search when queries are expensive or need to be executed in the background and retrieved later.
 
 ```bash
-# 提交异步搜索（不等待完成）
+# Submit asynchronous search (do not wait for completion)
 POST /_async_search?wait_for_completion=false
 {
   "query": { "match_all": {} },
   "size": 1000
 }
 
-# 查询异步任务结果
+# Query asynchronous task result
 GET /_async_search/<id>
 
-# 取消任务
+# Cancel task
 DELETE /_async_search/<id>
 ```
 
-#### 4.6 Bulk / Ingest / Pipeline (Batch Writing and Preprocessing)
+#### 4.6 Bulk / Ingest / Pipeline (batch writing and preprocessing)
 
 - Use the bulk API for efficient batch writing:
 
@@ -332,7 +333,7 @@ POST /_bulk
 { "title": "B", "content": "...", "embedding": [ ... ] }
 ```
 
-- Combine Ingest Pipeline at write time (e.g., text processing, tokenization, denoising, metadata extraction):
+- Combine Ingest Pipelines at write time (e.g., text processing, tokenization, denoising, metadata extraction):
 
 ```bash
 PUT /_ingest/pipeline/my_pipeline
@@ -346,9 +347,9 @@ POST /books/_doc?pipeline=my_pipeline
 { "title": "..." }
 ```
 
-#### 4.7 Data Migration: reindex and update_by_query
+#### 4.7 Data migration: reindex and update_by_query
 
-- reindex: Copy data from one index to another (mappings can be adjusted on the destination index)
+- reindex: copy data from one index to another (mappings can be adjusted on the destination index)
 
 ```bash
 POST _reindex
@@ -358,7 +359,7 @@ POST _reindex
 }
 ```
 
-- update_by_query: Batch modify documents that meet the conditions
+- update_by_query: batch modify documents that match a condition
 
 ```bash
 POST /books/_update_by_query
@@ -372,7 +373,7 @@ POST /books/_update_by_query
 }
 ```
 
-#### 4.8 ES|QL (Piped SQL-like Queries)
+#### 4.8 ES|QL (piped SQL-like queries)
 
 ES|QL provides SQL-like syntax and supports piped computation, making it suitable for analytical queries.
 
@@ -381,7 +382,7 @@ POST /_query
 {
   "query": """
   FROM books
-  | WHERE title LIKE '*搜索*'
+  | WHERE title LIKE '*search*'
   | STATS COUNT(*) BY author
   """
 }

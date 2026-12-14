@@ -3,8 +3,9 @@ translationOf: /sql/commonly_used_sql_statements/
 locale: en
 sourceHash: f58b02efbc0d6ccc23e172d391cc01e5c3b30a750175bb7370a99cecf2513d31
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: Common SQL Statements
 description: >-
   A collection of common SQL statements, including core syntax such as grouping,
@@ -18,7 +19,7 @@ description: >-
 - `group by` returns one record for each group.
 - `group by` usually also involves aggregate functions such as `count`, `max`, `sum`, `avg`, etc.
 - `group by` can group by one or more columns.
-- After sorting by the grouping fields, `group by` can sort by the summary fields, and `order by` can sort by the summary fields.
+- After sorting by the grouping fields, `group by` can sort by the summary fields using `order by`.
 
 **Grouping**
 
@@ -64,8 +65,8 @@ Subqueries can be embedded in `SELECT`, `INSERT`, `UPDATE`, and `DELETE` stateme
 
 Subqueries are commonly used after the `WHERE` clause and the `FROM` clause:
 
-- When used in the `WHERE` clause, depending on the operator, a subquery can return single-row single-column, multi-row single-column, or single-row multi-column data. The subquery just needs to return values that can serve as the query condition of the `WHERE` clause.
-- When used in the `FROM` clause, it generally returns multi-row multi-column data, which is equivalent to returning a temporary table; this is what conforms to the rule that what follows `FROM` is a table. This approach enables multi-table join queries.
+- When used in the `WHERE` clause, depending on the operator, a subquery can return single-row single-column, multi-row single-column, or single-row multi-column data. The subquery is meant to return values that can serve as the query condition of the `WHERE` clause.
+- When used in the `FROM` clause, it generally returns multi-row multi-column data, equivalent to returning a temporary table, which conforms to the rule that what follows `FROM` is a table. This approach enables multi-table join queries.
 
 > Note: The MYSQL database only began supporting subqueries starting from version 4.1; earlier versions do not support them.
 
@@ -110,7 +111,7 @@ The inner query is executed before its parent query so that the result of the in
 
 ### WHERE
 
-- The `WHERE` clause is used to filter records, that is, to narrow the range of data accessed.
+- The `WHERE` clause is used to filter records, i.e., to narrow the range of data accessed.
 - `WHERE` is followed by a condition that returns `true` or `false`.
 - `WHERE` can be used together with `SELECT`, `UPDATE`, and `DELETE`.
 - Operators that can be used in the `WHERE` clause.
@@ -151,7 +152,7 @@ WHERE cust_name = 'Kids Place';
 
 ### IN and BETWEEN
 
-- The `IN` operator is used in the `WHERE` clause, and its purpose is to select any one value from several specified values.
+- The `IN` operator is used in the `WHERE` clause, and its purpose is to choose any one value from several specified values.
 - The `BETWEEN` operator is used in the `WHERE` clause, and its purpose is to select values within a certain range.
 
 **IN example**
@@ -172,10 +173,10 @@ WHERE prod_price BETWEEN 3 AND 5;
 
 ### AND, OR, NOT
 
-- `AND`, `OR`, and `NOT` are instructions used for logical processing of filter conditions.
+- `AND`, `OR`, and `NOT` are instructions used for the logical processing of filter conditions.
 - `AND` has higher precedence than `OR`; to make the processing order explicit, `()` can be used.
-- The `AND` operator means that both the left and right conditions must be satisfied.
-- The `OR` operator means that either the left or right condition needs to be satisfied.
+- The `AND` operator means both the left and right conditions must be satisfied.
+- The `OR` operator means either the left or right condition needs to be satisfied.
 - The `NOT` operator is used to negate a condition.
 
 **AND example**
@@ -208,8 +209,8 @@ WHERE prod_price NOT BETWEEN 3 AND 5;
 - Use `LIKE` only when the field is a text value.
 - `LIKE` supports two wildcard matching options: `%` and `_`.
 - Do not abuse wildcards; matching is very slow when the wildcard is at the beginning.
-- `%` means any character appears any number of times.
-- `_` means any character appears once.
+- `%` means any character occurring any number of times.
+- `_` means any character occurring once.
 
 **% example**
 
@@ -231,7 +232,7 @@ WHERE prod_name LIKE '__ inch teddy bear';
 
 JOIN means "join"; as the name suggests, the SQL JOIN clause is used to combine two or more tables for querying.
 
-When joining tables, you need to select a field in each table and compare the values of these fields; two records with the same value will be merged into one. **The essence of joining tables is to merge records from different tables to form a new table. Of course, this new table is only temporary and exists only during this query**.
+When joining tables, you need to select a field in each table and compare the values of these fields; two records with the same value will be merged into one. **The essence of a join is to combine records from different tables to form a new table. Of course, this new table is only temporary and exists only during this query**.
 
 The basic syntax for joining two tables using `JOIN` is as follows:
 
@@ -244,9 +245,9 @@ on table1.common_column1 = table2.common_column2;
 
 `table1.common_column1 = table2.common_column2` is the join condition; only records that satisfy this condition will be merged into one row. You can use multiple operators to join tables, such as =, >, <, <>, <=, >=, !=, `between`, `like`, or `not`, but the most common is =.
 
-When two tables have fields with the same name, to help the database engine distinguish which table the field belongs to, you need to prefix the table name when writing the same field name. Of course, if the field name you write is unique in both tables, you can also omit the above format and just write the field name.
+When two tables have fields with the same name, to help the database engine distinguish which table a field belongs to, you need to prefix the field name with the table name when writing same-named fields. Of course, if the field name you write is unique across both tables, you can also omit the above format and just write the field name.
 
-In addition, if the associated field names in the two tables are the same, you can also use the `USING` clause instead of `ON`. For example:
+In addition, if the associated fields in the two tables have the same name, you can also use the `USING` clause instead of `ON`. For example:
 
 ```sql
 # join....on
@@ -256,7 +257,7 @@ inner join Orders o
 on c.cust_id = o.cust_id
 order by c.cust_name;
 
-# 如果两张表的关联字段名相同，也可以使用USING子句：join....using()
+# If the join field names of the two tables are the same, you can also use the USING clause: join....using()
 select c.cust_name, o.order_num
 from Customers c
 inner join Orders o
@@ -266,19 +267,19 @@ order by c.cust_name;
 
 **The difference between `ON` and `WHERE`**:
 
-- When joining tables, SQL generates a new temporary table based on the join condition. `ON` is the join condition, and it determines the generation of the temporary table.
+- When joining tables, SQL generates a new temporary table based on the join condition. `ON` is the join condition, which determines the generation of the temporary table.
 - `WHERE` filters the data in the temporary table after the temporary table is generated, producing the final result set; at this point, there is no JOIN-ON anymore.
 
 So in summary: **SQL first generates a temporary table based on ON, and then filters the temporary table based on WHERE**.
 
-SQL allows adding some modifying keywords to the left of `JOIN` to form different types of joins, as shown in the following table:
+SQL allows adding some modifying keywords to the left of `JOIN`, thereby forming different types of joins, as shown in the following table:
 
 | Join Type                                 | Description                                                |
 |--------------------------------------|---------------------------------------------------|
 | INNER JOIN                       | (Default join method) Returns rows only when both tables have records that satisfy the condition.                   |
 | LEFT JOIN / LEFT OUTER JOIN   | Returns all rows in the left table, even if there are no rows in the right table that satisfy the condition.                      |
 | RIGHT JOIN / RIGHT OUTER JOIN | Returns all rows in the right table, even if there are no rows in the left table that satisfy the condition.                      |
-| FULL JOIN / FULL OUTER JOIN   | Returns rows as long as there is a record satisfying the condition in either table. **Note: MySQL does not support this syntax**; it must be simulated using `LEFT JOIN UNION RIGHT JOIN`. |
+| FULL JOIN / FULL OUTER JOIN   | Returns rows as long as there is a record satisfying the condition in either table. **Note: MySQL does not support this syntax** and requires simulation via `LEFT JOIN UNION RIGHT JOIN`. |
 | SELF JOIN                            | Joins a table to itself, as if the table were two tables. To distinguish the two tables, at least one table must be renamed in the SQL statement. |
 | CROSS JOIN                           | Cross join, returns the Cartesian product of the record sets from two or more joined tables.                       
 
@@ -287,22 +288,22 @@ If no modifier is added and only `JOIN` is written, then the default is `INNER J
 For `INNER JOIN`, there is also an implicit form called "**implicit inner join**", which means there is no `INNER JOIN` keyword, and the `WHERE` statement is used to implement the functionality of an inner join
 
 ```sql
-# 隐式内连接
+# implicit inner join
 select c.cust_name, o.order_num
 from Customers c, Orders o
 where c.cust_id = o.cust_id
 order by c.cust_name;
 
-# 显式内连接
+# explicit inner join
 select c.cust_name, o.order_num
 from Customers c inner join Orders o
 using(cust_id)
 order by c.cust_name;
 ```
 
-## Combining
+## Union
 
-The `UNION` operator combines the results of two or more queries and produces a result set that contains the extracted rows from the queries participating in `UNION`.
+The `UNION` operator combines the results of two or more queries and produces a single result set containing the rows retrieved from the queries participating in `UNION`.
 
 `UNION` Basic rules:
 
@@ -323,11 +324,11 @@ The column names in the result set of `UNION` are always equal to the column nam
 `JOIN` vs `UNION`:
 
 - The columns of the tables joined in `JOIN` may differ, but in `UNION`, all queries must have the same number of columns and the same column order.
-- `UNION` puts the rows after the queries together (placed vertically), but `JOIN` puts the columns after the queries together (placed horizontally), that is, it forms a Cartesian product.
+- `UNION` places the rows of the queries together (vertically), but `JOIN` places the columns of the queries together (horizontally), i.e., it forms a Cartesian product.
 
 ## Functions
 
-Functions vary from one database to another, so they are not portable. This section mainly uses MySQL functions as examples.
+Functions differ from one database to another, so they are not portable. This section mainly uses MySQL functions as examples.
 
 ### Text Processing
 
@@ -337,7 +338,7 @@ Functions vary from one database to another, so they are not portable. This sect
 | `LOWER()`, `UPPER()` | Convert to lowercase or uppercase   |
 | `LTRIM()`, `RTRIM()` | Remove spaces on the left or right |
 | `LENGTH()`          | Length, in bytes   |
-| `SOUNDEX()`         | Convert to a phonetic value      |
+| `SOUNDEX()`         | Convert to a soundex value      |
 
 Among these, **`SOUNDEX()`** can convert a string into an alphanumeric pattern that describes its phonetic representation.
 
@@ -354,16 +355,16 @@ WHERE SOUNDEX(col1) = SOUNDEX('apple')
 
 | Function             | Description             |
 |-----------------|-----------------|
-| `AddDate()`     | Add an interval to a date (days, weeks, etc.)    |
-| `AddTime()`     | Add an interval to a time (hours, minutes, etc.)    |
+| `AddDate()`     | Add a date (days, weeks, etc.)    |
+| `AddTime()`     | Add a time (hours, minutes, etc.)    |
 | `CurDate()`     | Return the current date          |
 | `CurTime()`     | Return the current time          |
 | `Date()`        | Return the date part of a datetime     |
 | `DateDiff()`    | Calculate the difference between two dates        |
 | `Date_Add()`    | A highly flexible date arithmetic function     |
 | `Date_Format()` | Return a formatted date or time string  |
-| `Day()`         | Return the day-of-month part of a date     |
-| `DayOfWeek()`   | Return the corresponding day of the week for a date |
+| `Day()`         | Return the day part of a date     |
+| `DayOfWeek()`   | For a date, return the corresponding day of the week |
 | `Hour()`        | Return the hour part of a time     |
 | `Minute()`      | Return the minute part of a time     |
 | `Month()`       | Return the month part of a date     |
@@ -394,7 +395,7 @@ WHERE SOUNDEX(col1) = SOUNDEX('apple')
 | `COUNT()` | Return the number of rows in a column  |
 | `MAX()`   | Return the maximum value of a column |
 | `MIN()`   | Return the minimum value of a column |
-| `SUM()`   | Return the sum of values in a column  |
+| `SUM()`   | Return the sum of the values in a column  |
 
 `AVG()` ignores NULL rows.
 
@@ -413,7 +414,7 @@ If there is data behavior that violates a constraint, the behavior is terminated
 
 Constraints can be specified when the table is created (via the CREATE TABLE statement), or after the table is created (via the ALTER TABLE statement).
 
-Constraint types:
+Types of constraints:
 
 - `NOT NULL` - Indicates that a column cannot store NULL values.
 - `UNIQUE` - Ensures that each row of a column must have a unique value.
@@ -426,52 +427,52 @@ Using constraints when creating a table:
 
 ```sql
 CREATE TABLE Users (
-  Id INT(10) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '自增Id',
-  Username VARCHAR(64) NOT NULL UNIQUE DEFAULT 'default' COMMENT '用户名',
-  Password VARCHAR(64) NOT NULL DEFAULT 'default' COMMENT '密码',
-  Email VARCHAR(64) NOT NULL DEFAULT 'default' COMMENT '邮箱地址',
-  Enabled TINYINT(4) DEFAULT NULL COMMENT '是否有效',
+  Id INT(10) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'Auto-increment Id',
+  Username VARCHAR(64) NOT NULL UNIQUE DEFAULT 'default' COMMENT 'Username',
+  Password VARCHAR(64) NOT NULL DEFAULT 'default' COMMENT 'Password',
+  Email VARCHAR(64) NOT NULL DEFAULT 'default' COMMENT 'Email address',
+  Enabled TINYINT(4) DEFAULT NULL COMMENT 'Is valid',
   PRIMARY KEY (Id)
 ) ENGINE=InnoDB 
   AUTO_INCREMENT=2
   DEFAULT
   CHARSET=utf8mb4
-  COMMENT='用户表';
+  COMMENT='User table';
 ```
 
 ## Transaction Handling
 
-The `SELECT` statement cannot be rolled back, and rolling back the `SELECT` statement is meaningless; the `CREATE` and `DROP` statements also cannot be rolled back.
+Statements such as `SELECT` cannot be rolled back, and rolling back a `SELECT` statement is meaningless; `CREATE` and `DROP` statements also cannot be rolled back.
 
-**MySQL defaults to implicit commit**: each time a statement is executed, it is treated as a transaction and then committed. When an `START TRANSACTION` statement appears, implicit commit is disabled; after a `COMMIT` or `ROLLBACK` statement is executed, the transaction is automatically closed and implicit commit is restored.
+**MySQL commits implicitly by default**: each statement executed is treated as a transaction and then committed. When a `START TRANSACTION` statement appears, implicit commit is disabled; after a `COMMIT` or `ROLLBACK` statement executes, the transaction is automatically closed and implicit commit is restored.
 
-With `set autocommit=0`, autocommit can be disabled until `set autocommit=1` is issued; the `autocommit` flag applies per connection rather than per server.
+`set autocommit=0` can disable autocommit, and changes are not committed until `set autocommit=1`; the `autocommit` flag applies per connection, not per server.
 
 Commands:
 
-- `START TRANSACTION` - The command is used to mark the starting point of a transaction.
-- `SAVEPOINT` - The command is used to create a savepoint.
-- `ROLLBACK TO` - The command is used to roll back to a specified savepoint; if no savepoint is set, it rolls back to the `START TRANSACTION` statement.
+- `START TRANSACTION` - Command used to mark the starting point of a transaction.
+- `SAVEPOINT` - Command used to create a savepoint.
+- `ROLLBACK TO` - Command used to roll back to a specified savepoint; if no savepoint is set, it rolls back to the `START TRANSACTION` statement.
 - `COMMIT` - Commits the transaction.
 
 ```sql
--- 开始事务
+-- Begin transaction
 START TRANSACTION;
 
--- 插入操作 A
+-- Insert operation A
 INSERT INTO `user`
 VALUES (1, 'root1', 'root1', 'xxxx@163.com');
 
--- 创建保留点 updateA
+-- Create savepoint updateA
 SAVEPOINT updateA;
 
--- 插入操作 B
+-- Insert operation B
 INSERT INTO `user`
 VALUES (2, 'root2', 'root2', 'xxxx@163.com');
 
--- 回滚到保留点 updateA
+-- Roll back to savepoint updateA
 ROLLBACK TO updateA;
 
--- 提交事务，只有操作 A 生效
+-- Commit transaction, only operation A takes effect
 COMMIT;
 ```

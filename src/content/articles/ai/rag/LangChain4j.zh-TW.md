@@ -3,10 +3,13 @@ translationOf: /ai/rag/LangChain4j/
 locale: zh-TW
 sourceHash: f5d222fdaa3acdf5551270c2f5c28b94fd52297c8bdb544de6b0b2166caab88a
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: 詳解 LangChain4j
-description: LangChain4j 是 Java 版本的 LangChain 函式庫，本文詳解如何使用它建構基於大型語言模型的應用，包括多模型支援、鏈式呼叫和工具整合。
+description: >-
+  LangChain4j 是 Java 版本的 LangChain
+  函式庫，本文詳解如何使用它建構基於大型語言模型的應用程式，包括多模型支援、鏈式呼叫和工具整合。
 ---
 ## 一、什麼是 LangChain4j？
 
@@ -50,31 +53,31 @@ LangChain4j 是 Java 版本的 LangChain 函式庫，為 Java 開發者提供了
 </dependencyManagement>
 
 <dependencies>
-    <!-- LangChain4j 核心库 -->
+    <!-- LangChain4j 核心程式庫 -->
     <dependency>
         <groupId>dev.langchain4j</groupId>
         <artifactId>langchain4j</artifactId>
     </dependency>
     
-    <!-- OpenAI 集成 -->
+    <!-- OpenAI 整合 -->
     <dependency>
         <groupId>dev.langchain4j</groupId>
         <artifactId>langchain4j-open-ai</artifactId>
     </dependency>
     
-    <!-- 向量存储 - Chroma -->
+    <!-- 向量儲存 - Chroma -->
     <dependency>
         <groupId>dev.langchain4j</groupId>
         <artifactId>langchain4j-chroma</artifactId>
     </dependency>
     
-    <!-- 向量存储 - Qdrant -->
+    <!-- 向量儲存 - Qdrant -->
     <dependency>
         <groupId>dev.langchain4j</groupId>
         <artifactId>langchain4j-qdrant</artifactId>
     </dependency>
     
-    <!-- Spring Boot 集成 -->
+    <!-- Spring Boot 整合 -->
     <dependency>
         <groupId>dev.langchain4j</groupId>
         <artifactId>langchain4j-spring-boot-starter</artifactId>
@@ -108,7 +111,7 @@ public class SimpleChatExample {
                 .modelName("gpt-4o-mini")
                 .build();
         
-        String response = model.generate("你好，介绍一下自己");
+        String response = model.generate("你好，介紹一下自己");
         System.out.println(response);
     }
 }
@@ -127,7 +130,7 @@ public class StreamingChatExample {
                 .modelName("gpt-4o-mini")
                 .build();
         
-        model.generate("请写一首诗", token -> System.out.print(token));
+        model.generate("請寫一首詩", token -> System.out.print(token));
     }
 }
 ```
@@ -159,8 +162,8 @@ public class ChatMemoryExample {
                 .build();
         
         System.out.println(assistant.chat("你好"));
-        System.out.println(assistant.chat("我的名字是张三"));
-        System.out.println(assistant.chat("还记得我的名字吗？"));
+        System.out.println(assistant.chat("我的名字是張三"));
+        System.out.println(assistant.chat("還記得我的名字嗎？"));
     }
 }
 ```
@@ -176,12 +179,12 @@ import dev.langchain4j.service.UserMessage;
 
 public class ToolExample {
     static class Calculator {
-        @Tool("计算两个数字的和")
+        @Tool("計算兩個數字的和")
         public double add(double a, double b) {
             return a + b;
         }
         
-        @Tool("计算两个数字的乘积")
+        @Tool("計算兩個數字的乘積")
         public double multiply(double a, double b) {
             return a * b;
         }
@@ -201,7 +204,7 @@ public class ToolExample {
                 .tools(new Calculator())
                 .build();
         
-        System.out.println(assistant.chat("请计算 23.5 + 17.8 的结果"));
+        System.out.println(assistant.chat("請計算 23.5 + 17.8 的結果"));
     }
 }
 ```
@@ -237,7 +240,7 @@ public class RagExample {
         
         AllMiniLmL6V2EmbeddingModel embeddingModel = new AllMiniLmL6V2EmbeddingModel();
         
-        List<TextSegment> segments = document.toTextSegments(); // 简化示例，实际可使用 splitter
+        List<TextSegment> segments = document.toTextSegments(); // 簡化範例，實際可使用 splitter
         
         EmbeddingStore<TextSegment> embeddingStore = new InMemoryEmbeddingStore<>();
         
@@ -261,7 +264,7 @@ public class RagExample {
                 .contentRetriever(contentRetriever)
                 .build();
         
-        String answer = assistant.answer("文档中提到了什么内容？");
+        String answer = assistant.answer("文件中提到了什麼內容？");
         System.out.println(answer);
     }
 }
@@ -279,12 +282,12 @@ import java.util.Date;
 
 public class AgentExample {
     static class Calculator {
-        @Tool("计算两个数字的和")
+        @Tool("計算兩個數字的和")
         public double add(double a, double b) {
             return a + b;
         }
         
-        @Tool("获取当前时间")
+        @Tool("取得目前時間")
         public String getCurrentTime() {
             return new Date().toString();
         }
@@ -305,8 +308,8 @@ public class AgentExample {
                 .tools(new Calculator())
                 .build();
         
-        System.out.println(agent.chat("现在是几点？"));
-        System.out.println(agent.chat("请计算 15.5 + 24.7 的结果"));
+        System.out.println(agent.chat("現在是幾點？"));
+        System.out.println(agent.chat("請計算 15.5 + 24.7 的結果"));
     }
 }
 ```
@@ -412,9 +415,9 @@ public class ErrorHandlingExample {
         
         try {
             Response<String> response = model.generate("你好");
-            System.out.println("结果: " + response.content());
+            System.out.println("結果: " + response.content());
         } catch (Exception e) {
-            System.err.println("调用失败: " + e.getMessage());
+            System.err.println("呼叫失敗: " + e.getMessage());
         }
     }
 }

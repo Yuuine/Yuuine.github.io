@@ -3,8 +3,9 @@ translationOf: /ai/rag/LangChain4j/
 locale: en
 sourceHash: f5d222fdaa3acdf5551270c2f5c28b94fd52297c8bdb544de6b0b2166caab88a
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: A Detailed Guide to LangChain4j
 description: >-
   LangChain4j is the Java version of the LangChain library. This article
@@ -19,18 +20,18 @@ LangChain4j is the Java version of the LangChain library, providing Java develop
 
 - **Multi-model support**: Supports multiple LLM services such as OpenAI, Anthropic, Google, and Azure OpenAI
 - **Chained calls**: Provides a chained API for building complex LLM applications
-- **Memory management**: Built-in conversation memory, supporting multi-turn conversations
+- **Memory management**: Built-in conversation memory that supports multi-turn dialogues
 - **Tool integration**: Supports function calling and external tool integration
-- **Vector storage**: Integrates multiple vector databases, supporting RAG applications
-- **Agent**: Supports agent mode, enabling autonomous decision-making and task execution
+- **Vector storage**: Integrates with multiple vector databases and supports RAG applications
+- **Agent**: Supports the agent pattern, enabling autonomous decision-making and task execution
 
 ### 1.2 Core Components
 
-- **LanguageModel**: Language model interface, supporting various LLMs
-- **EmbeddingModel**: Embedding model, used to vectorize text
-- **ChatMemory**: Conversation memory, maintaining conversation history
-- **Tool**: Tool interface, supporting external function calls
-- **Retriever**: Retriever, supporting RAG applications
+- **LanguageModel**: Language model interface that supports various LLMs
+- **EmbeddingModel**: Embedding model used to vectorize text
+- **ChatMemory**: Conversation memory that maintains dialogue history
+- **Tool**: Tool interface that supports external function calls
+- **Retriever**: Retriever that supports RAG applications
 
 ## II. Environment Preparation and Dependency Configuration
 
@@ -53,31 +54,31 @@ Configure in `pom.xml`:
 </dependencyManagement>
 
 <dependencies>
-    <!-- LangChain4j 核心库 -->
+    <!-- LangChain4j core library -->
     <dependency>
         <groupId>dev.langchain4j</groupId>
         <artifactId>langchain4j</artifactId>
     </dependency>
     
-    <!-- OpenAI 集成 -->
+    <!-- OpenAI integration -->
     <dependency>
         <groupId>dev.langchain4j</groupId>
         <artifactId>langchain4j-open-ai</artifactId>
     </dependency>
     
-    <!-- 向量存储 - Chroma -->
+    <!-- Vector store - Chroma -->
     <dependency>
         <groupId>dev.langchain4j</groupId>
         <artifactId>langchain4j-chroma</artifactId>
     </dependency>
     
-    <!-- 向量存储 - Qdrant -->
+    <!-- Vector store - Qdrant -->
     <dependency>
         <groupId>dev.langchain4j</groupId>
         <artifactId>langchain4j-qdrant</artifactId>
     </dependency>
     
-    <!-- Spring Boot 集成 -->
+    <!-- Spring Boot integration -->
     <dependency>
         <groupId>dev.langchain4j</groupId>
         <artifactId>langchain4j-spring-boot-starter</artifactId>
@@ -111,7 +112,7 @@ public class SimpleChatExample {
                 .modelName("gpt-4o-mini")
                 .build();
         
-        String response = model.generate("你好，介绍一下自己");
+        String response = model.generate("Hello, introduce yourself");
         System.out.println(response);
     }
 }
@@ -130,7 +131,7 @@ public class StreamingChatExample {
                 .modelName("gpt-4o-mini")
                 .build();
         
-        model.generate("请写一首诗", token -> System.out.print(token));
+        model.generate("Please write a poem", token -> System.out.print(token));
     }
 }
 ```
@@ -161,9 +162,9 @@ public class ChatMemoryExample {
                 .chatMemory(chatMemory)
                 .build();
         
-        System.out.println(assistant.chat("你好"));
-        System.out.println(assistant.chat("我的名字是张三"));
-        System.out.println(assistant.chat("还记得我的名字吗？"));
+        System.out.println(assistant.chat("Hello"));
+        System.out.println(assistant.chat("My name is Zhang San"));
+        System.out.println(assistant.chat("Do you still remember my name?"));
     }
 }
 ```
@@ -179,12 +180,12 @@ import dev.langchain4j.service.UserMessage;
 
 public class ToolExample {
     static class Calculator {
-        @Tool("计算两个数字的和")
+        @Tool("Calculate the sum of two numbers")
         public double add(double a, double b) {
             return a + b;
         }
         
-        @Tool("计算两个数字的乘积")
+        @Tool("Calculate the product of two numbers")
         public double multiply(double a, double b) {
             return a * b;
         }
@@ -204,7 +205,7 @@ public class ToolExample {
                 .tools(new Calculator())
                 .build();
         
-        System.out.println(assistant.chat("请计算 23.5 + 17.8 的结果"));
+        System.out.println(assistant.chat("Please calculate the result of 23.5 + 17.8"));
     }
 }
 ```
@@ -240,7 +241,7 @@ public class RagExample {
         
         AllMiniLmL6V2EmbeddingModel embeddingModel = new AllMiniLmL6V2EmbeddingModel();
         
-        List<TextSegment> segments = document.toTextSegments(); // 简化示例，实际可使用 splitter
+        List<TextSegment> segments = document.toTextSegments(); // Simplified example; in practice, a splitter can be used
         
         EmbeddingStore<TextSegment> embeddingStore = new InMemoryEmbeddingStore<>();
         
@@ -264,7 +265,7 @@ public class RagExample {
                 .contentRetriever(contentRetriever)
                 .build();
         
-        String answer = assistant.answer("文档中提到了什么内容？");
+        String answer = assistant.answer("What content is mentioned in the document?");
         System.out.println(answer);
     }
 }
@@ -282,12 +283,12 @@ import java.util.Date;
 
 public class AgentExample {
     static class Calculator {
-        @Tool("计算两个数字的和")
+        @Tool("Calculate the sum of two numbers")
         public double add(double a, double b) {
             return a + b;
         }
         
-        @Tool("获取当前时间")
+        @Tool("Get the current time")
         public String getCurrentTime() {
             return new Date().toString();
         }
@@ -308,8 +309,8 @@ public class AgentExample {
                 .tools(new Calculator())
                 .build();
         
-        System.out.println(agent.chat("现在是几点？"));
-        System.out.println(agent.chat("请计算 15.5 + 24.7 的结果"));
+        System.out.println(agent.chat("What time is it now?"));
+        System.out.println(agent.chat("Please calculate the result of 15.5 + 24.7"));
     }
 }
 ```
@@ -414,10 +415,10 @@ public class ErrorHandlingExample {
                 .build();
         
         try {
-            Response<String> response = model.generate("你好");
-            System.out.println("结果: " + response.content());
+            Response<String> response = model.generate("Hello");
+            System.out.println("Result: " + response.content());
         } catch (Exception e) {
-            System.err.println("调用失败: " + e.getMessage());
+            System.err.println("Call failed: " + e.getMessage());
         }
     }
 }
@@ -432,10 +433,10 @@ public class ErrorHandlingExample {
 
 ### 6.3 Security Considerations
 
-- **API key management**: Use environment variables or a secret management service
+- **API key management**: Use environment variables or a key management service
 - **Input validation**: Strictly validate user input
 - **Access control**: Implement appropriate access control policies
-- **Logging**: Record logs of key operations to facilitate auditing
+- **Logging**: Record key operation logs for auditing purposes
 
 ## VII. Common Issues and Solutions
 

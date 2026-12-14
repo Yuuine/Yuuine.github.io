@@ -3,8 +3,9 @@ translationOf: /ai/claude-code-commands/
 locale: zh-TW
 sourceHash: 31534ac220af175cdb74a12a0b9d2a637184bd24d9abd9c56f58fa8fcbf41c49
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: Claude Code 命令大全
 description: >-
   Claude Code 命令的模組化參考手冊（2026-12 更新）：CLI 命令、斜線命令、CLI 旗標、鍵盤快速鍵、權限模式、設定系統、記憶系統、MCP
@@ -21,57 +22,57 @@ Claude Code 的命令分三種：**CLI 命令**（終端機裡輸入的）、**�
 ## 命令樹總覽
 
 ```
-Claude Code 命令
-├── CLI 命令（终端中使用）
-│   ├── 启动与会话
-│   ├── 认证
-│   ├── 后台会话管理
-│   ├── MCP 与插件
-│   ├── 诊断与维护
-│   ├── 远程与部署
-│   └── 自动模式
-├── 斜杠命令（交互模式中使用）
-│   ├── 会话管理
-│   ├── 模型与推理
-│   ├── 权限与配置
-│   ├── 记忆与上下文
-│   ├── MCP 与集成
-│   ├── 代码审查与 Diff
-│   ├── Agent 与并行
-│   ├── 技能与插件
-│   ├── UI 与显示
-│   ├── 辅助命令
-│   ├── 内容与设计（技能）
+Claude Code 指令
+├── CLI 指令（終端機中使用）
+│   ├── 啟動與工作階段
+│   ├── 驗證
+│   ├── 背景工作階段管理
+│   ├── MCP 與外掛
+│   ├── 診斷與維護
+│   ├── 遠端與部署
+│   └── 自動模式
+├── 斜線指令（互動模式中使用）
+│   ├── 工作階段管理
+│   ├── 模型與推理
+│   ├── 權限與設定
+│   ├── 記憶與上下文
+│   ├── MCP 與整合
+│   ├── 程式碼審查與 Diff
+│   ├── Agent 與平行處理
+│   ├── 技能與外掛
+│   ├── UI 與顯示
+│   ├── 輔助指令
+│   ├── 內容與設計（技能）
 │   └── 其他
-├── CLI 标志（启动参数）
-│   ├── 会话控制
-│   ├── 模型与推理
-│   ├── 权限
-│   ├── 系统提示词
-│   ├── 输出格式
-│   ├── MCP 配置
-│   ├── Agent 与子代理
-│   ├── 目录与文件
-│   ├── 调试
-│   ├── 配置
-│   ├── Hooks 与事件
-│   ├── 远程与 Web
-│   ├── 浏览器集成
-│   ├── 自托管环境
+├── CLI 旗標（啟動參數）
+│   ├── 工作階段控制
+│   ├── 模型與推理
+│   ├── 權限
+│   ├── 系統提示詞
+│   ├── 輸出格式
+│   ├── MCP 設定
+│   ├── Agent 與子代理
+│   ├── 目錄與檔案
+│   ├── 偵錯
+│   ├── 設定
+│   ├── Hooks 與事件
+│   ├── 遠端與 Web
+│   ├── 瀏覽器整合
+│   ├── 自架環境
 │   └── 其他
-├── 键盘快捷键
+├── 鍵盤快速鍵
 │   ├── 通用控制
-│   ├── 文本编辑
-│   ├── 多行输入
-│   ├── 转录查看器
-│   └── 语音输入
-├── 权限模式
-├── 配置系统
-├── 记忆系统
-├── MCP 集成
-├── Hooks 系统
+│   ├── 文字編輯
+│   ├── 多行輸入
+│   ├── 逐字稿檢視器
+│   └── 語音輸入
+├── 權限模式
+├── 設定系統
+├── 記憶系統
+├── MCP 整合
+├── Hooks 系統
 ├── 子代理
-├── 环境变量
+├── 環境變數
 └── 特殊模式
 ```
 
@@ -98,11 +99,11 @@ Claude Code 命令
 `claude -p` 是最常用的非互動用法。寫腳本、做 CI 整合的時候用它：
 
 ```bash
-# 让 Claude 解释一段代码
-cat src/main.py | claude -p "解释这段代码的作用"
+# 讓 Claude 解釋一段程式碼
+cat src/main.py | claude -p "解釋這段程式碼的作用"
 
-# 直接提问
-claude -p "用 Java 写一个快速排序"
+# 直接提問
+claude -p "用 Java 寫一個快速排序"
 ```
 
 ### 認證
@@ -145,7 +146,7 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 | 命令 | 說明 |
 |------|------|
 | `claude doctor` | 唯讀診斷安裝與設定，不啟動工作階段；工作階段內的 `/doctor` 還能動手修復 |
-| `claude purge [path]` | 刪除專案的本機狀態（轉錄、任務清單、除錯日誌、編輯歷史、`~/.claude.json` 項目）。`--dry-run` 預覽，`-y` 跳過確認 |
+| `claude purge [path]` | 刪除專案的本機狀態（轉錄、任務清單、偵錯日誌、編輯歷史、`~/.claude.json` 項目）。`--dry-run` 預覽，`-y` 跳過確認 |
 | `claude import [source]` | 從 Codex、Gemini CLI 或 Cursor 匯入設定；`--dry-run`、`--yes` |
 | `claude setup-token` | 產生長期 OAuth token，用於 CI/腳本 |
 
@@ -195,7 +196,7 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 **`/compact` 是你最常用的命令之一。** Claude Code 的上下文視窗有限，長對話會把視窗塞滿。`/compact` 讓 Claude 把之前的對話壓縮成摘要，騰出空間繼續聊。你也可以給它指令：
 
 ```
-/compact 保留所有关于数据库迁移的讨论
+/compact 保留所有關於資料庫遷移的討論
 ```
 
 **`/rewind` 很實用但很多人不知道。** 如果 Claude 改了一堆程式碼但你發現方向不對，`/rewind` 可以回退到之前的某個點，不用手動 git reset。
@@ -218,18 +219,18 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 | `/permissions` | 管理 allow/ask/deny 規則、工作目錄與 auto mode 拒絕記錄。別名：`/allowed-tools` |
 | `/config [key=value ...]` | 開啟設定介面；也可 `/config theme=dark` 直接設值（`-p` 可用）。別名：`/settings` |
 | `/auto-mode-setup` | 從專案與最近會話草擬 `autoMode.environment` 條目 |
-| `/update-config [request]` | 技能：用自然語言描述設定改動，Claude 編輯對應 settings.json |
+| `/update-config [request]` | 技能：用自然語言描述設定改動，Claude 編輯對應的 settings.json |
 | `/login` / `/logout` | 登入 / 登出 |
 | `/status` | 開啟設定介面的 Status 頁（版本、模型、帳號、連線） |
 | `/sandbox` | 切換沙箱模式 |
-| `/privacy-settings` | 查看/更新隱私設定（Pro/Max/Ultra） |
+| `/privacy-settings` | 檢視/更新隱私設定（Pro/Max/Ultra） |
 | `/rate-limit-options` | 用量受限時的繼續選項（等待自動繼續、加額度、升級） |
 
 ### 記憶與上下文
 
 | 命令 | 說明 |
 |------|------|
-| `/memory` | 編輯 CLAUDE.md 檔案，切換 auto-memory，查看自動記憶條目 |
+| `/memory` | 編輯 CLAUDE.md 檔案，切換 auto-memory，檢視自動記憶條目 |
 | `/context [all]` | 視覺化上下文使用情況（彩色網格） |
 | `/init` | 初始化專案的 CLAUDE.md 指南 |
 | `/insights` | 產生分析最近會話的 HTML 使用報告 |
@@ -250,7 +251,7 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 
 | 命令 | 說明 |
 |------|------|
-| `/diff` | 互動式 diff 檢視器，查看未提交的變更和每輪 diff |
+| `/diff` | 互動式 diff 檢視器，檢視未提交的變更和每輪 diff |
 | `/code-review [low\|medium\|high\|xhigh\|max\|ultra] [--fix] [--comment] [--max-findings n\|all\|default] [pr#\|branch\|path]` | 技能：審查 diff、PR 或路徑；`ultra` 走雲端多代理。別名：`/review`、`/ship:review` |
 | `/review [...]` | `/code-review` 的別名，參數相同 |
 | `/simplify [target]` | 技能：四個 agent 並行找清理機會並修復 |
@@ -268,12 +269,12 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 | 命令 | 說明 |
 |------|------|
 | `/agents` | 提示用 Claude 或直接編輯 `.claude/agents/` 管理子代理 |
-| `/list-agents` | 列出可傳訊息的子代理、隊友與其他會話。別名：`/peers` |
+| `/list-agents` | 列出可訊息的子代理、隊友與其他會話。別名：`/peers` |
 | `/batch <instruction>` | 技能：編排大規模並行變更，每個 worktree 一個子代理 |
 | `/background [prompt]` | 把目前會話分離為背景 Agent。別名：`/bg` |
-| `/tasks` | 查看/管理背景任務。別名：`/bashes` |
+| `/tasks` | 檢視/管理背景任務。別名：`/bashes` |
 | `/stop` | 停止目前背景會話 |
-| `/workflows` | 查看工作流進度 |
+| `/workflows` | 檢視工作流進度 |
 
 **`/batch` 是處理大規模變更的利器。** 比如「給所有微服務新增健康檢查端點」——`/batch` 會把任務拆成 5-30 個單元，每個在獨立的 worktree 裡跑一個子代理並行處理。
 
@@ -285,7 +286,7 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 | `/plugin [subcommand]` | 管理外掛 |
 | `/reload-plugins [--force]` | 重新載入所有活躍外掛 |
 | `/reload-skills` | 重新掃描技能目錄 |
-| `/skill-doctor` | 查看每個技能的上下文成本與使用頻率 |
+| `/skill-doctor` | 檢視每個技能的上下文成本與使用頻率 |
 | `/output-style [style]` | 列出/切換輸出風格 |
 | `/claude-api [子命令]` | 載入 Claude API 與 Managed Agents 參考資料 |
 | `/plugin-authoring` | 技能：寫 mod 的參考 |
@@ -313,7 +314,7 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 | `/goal [condition\|clear]` | 設定目標，Claude 會持續工作直到條件滿足 |
 | `/plan [description]` | 進入計畫模式，可帶任務描述 |
 | `/loop [interval] [prompt]` | 技能：循環執行 prompt，省略間隔由 Claude 自訂節奏 |
-| `/schedule [description]` | 雲端的定時任務（原 routines）。別名：`/routines` |
+| `/schedule [description]` | 雲端的排程任務（原 routines）。別名：`/routines` |
 
 **`/btw` 的使用場景：** 你在讓 Claude 重構程式碼，突然想問個不相關的問題。用 `/btw` 問，不會污染目前對話的上下文。
 
@@ -340,16 +341,16 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 | 命令 | 說明 |
 |------|------|
 | `/help` | 顯示說明和可用命令 |
-| `/usage` | 查看會話費用、方案用量、活動統計。別名：`/cost`、`/stats` |
+| `/usage` | 檢視會話費用、方案用量、活動統計。別名：`/cost`、`/stats` |
 | `/usage-credits` | 設定/申請用量額度 |
 | `/copy [N]` | 複製第 N 條最近的助手回覆到剪貼簿 |
 | `/add-dir <path>` | 新增工作目錄 |
 | `/cd <path>` | 切換會話的工作目錄 |
-| `/run` | 技能：啟動並驅動專案應用程式查看效果 |
+| `/run` | 技能：啟動並驅動專案應用程式檢視效果 |
 | `/verify` | 技能：透過建置和執行確認程式碼變更有效 |
-| `/run-skill-generator` | 技能：為 `/run` 和 `/verify` 產生專案級技能 |
+| `/run-skill-generator` | 技能：為 `/run` 和 `/verify` 產生專案層級技能 |
 | `/heapdump` | 寫入 JavaScript 堆積快照，用於記憶體診斷 |
-| `/release-notes` | 在互動式版本選擇器中查看更新日誌 |
+| `/release-notes` | 在互動式版本選擇器中檢視更新日誌 |
 | `/radio` | 開啟 Claude FM lo-fi 電台 |
 | `/stickers` | 訂購 Claude Code 貼紙 |
 | `/mobile` | 顯示行動端 App QR code。別名：`/ios`、`/android` |
@@ -363,7 +364,7 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 | `/install-slack-app` | 安裝 Claude Slack App |
 | `/setup-bedrock` | 設定 Amazon Bedrock |
 | `/setup-vertex` | 設定 Google Cloud Agent Platform（原 Vertex AI） |
-| `/hooks` | 查看 Hooks 設定 |
+| `/hooks` | 檢視 Hooks 設定 |
 | `/fewer-permission-prompts` | 掃描歷史記錄，把常用工具加入允許清單 |
 | `/debug [description]` | 技能：啟用除錯日誌並排查問題 |
 | `/doctor [prompt-audit [path]]` | 技能：診斷安裝、設定與 CLAUDE.md 問題並修復。別名：`/checkup` |
@@ -385,15 +386,15 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 |------|------|
 | `--continue`, `-c` | 載入目前目錄最近一次對話；跳過 `-p`/SDK/`/loop` 工作階段，`-p --continue` 才包含它們 |
 | `--resume`, `-r` | 依 ID、名稱或 `.jsonl` 轉錄路徑恢復，或開啟選擇器；執行中的背景工作階段會經 attach 接入 |
-| `--fork-session` | 恢復時建立新的工作階段 ID，而不是沿用原工作階段 |
-| `--session-id` | 使用指定的工作階段 ID（必須是合法 UUID） |
+| `--fork-session` | 恢復時建立新工作階段 ID 而不是沿用原工作階段 |
+| `--session-id` | 使用指定工作階段 ID（必須是合法 UUID） |
 | `--name`, `-n` | 設定工作階段顯示名稱 |
 | `--from-pr` | 恢復與指定 PR 關聯的工作階段，接受 PR 編號、GitHub/GitLab/Bitbucket URL |
 | `--teleport` | 在本機終端機恢復雲端工作階段 |
-| `--cloud` | 建立雲端工作階段，或把訊息排入既有的雲端工作階段；`--remote` 是它的已棄用別名 |
+| `--cloud` | 建立雲端工作階段，或把訊息排入既有雲端工作階段；`--remote` 是它的廢棄別名 |
 | `--desktop` | 在桌面 App 開啟目前目錄並結束，不啟動終端機工作階段（v2.1.285+） |
 | `--autocompact <auto\|tokens>` | 本次工作階段的自動壓縮閾值，例如 `--autocompact 500k`（v2.1.221+） |
-| `--bg`, `--background` | 以背景 Agent 啟動，立即返回；可搭配 `--exec` 執行 shell |
+| `--bg`, `--background` | 作為背景 Agent 啟動，立即返回；可搭配 `--exec` 執行 shell |
 | `--exec` | 以 PTY 背景工作執行 shell 命令（搭配 `--bg`） |
 
 ### 模型與推理
@@ -412,8 +413,8 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 | `--permission-mode` | 權限模式：`default`（別名 `manual`）、`acceptEdits`、`plan`、`auto`、`dontAsk`、`bypassPermissions` |
 | `--dangerously-skip-permissions` | 等同於 `--permission-mode bypassPermissions` |
 | `--allow-dangerously-skip-permissions` | 把 `bypassPermissions` 加入 Shift+Tab 循環 |
-| `--allowedTools`, `--allowed-tools` | 無需提示即可執行的工具（支援規則比對）；若要限制可用工具，請改用 `--tools` |
-| `--disallowedTools` | 拒絕規則；裸工具名稱會直接從上下文中移除 |
+| `--allowedTools`, `--allowed-tools` | 無需提示即可執行的工具（支援規則比對）；要限制可用工具請改用 `--tools` |
+| `--disallowedTools` | 拒絕規則；裸工具名稱直接從上下文移除 |
 | `--tools` | 限制可用的內建工具：`"Bash,Edit,Read"`，`""` 關閉全部，`default` 使用預設集 |
 | `--permission-prompt-tool` | 非互動模式下處理權限提示的 MCP 工具 |
 | `--permission-prompts <host\|none>` | print 模式下由誰回答權限提示；`none` 表示無人可答時直接拒絕（v2.1.259+） |
@@ -423,11 +424,11 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 | 旗標 | 說明 |
 |------|------|
 | `--system-prompt` | 取代整個系統提示詞 |
-| `--system-prompt-file` | 用檔案內容取代系統提示詞 |
+| `--system-prompt-file` | 以檔案內容取代系統提示詞 |
 | `--append-system-prompt` | 在預設系統提示詞末尾附加內容 |
 | `--append-system-prompt-file` | 附加檔案內容到系統提示詞 |
-| `--system-prompt-snapshot <on\|off>` | `off` 每次請求重建系統提示詞；預設為 `on`，沿用工作階段首次請求記錄的版本（v2.1.257+） |
-| `--exclude-dynamic-system-prompt-sections` | 把與機器相關的部分移到第一條使用者訊息（提升快取命中率） |
+| `--system-prompt-snapshot <on\|off>` | `off` 每次請求重建系統提示詞；預設 `on`，沿用工作階段首次請求記錄的版本（v2.1.257+） |
+| `--exclude-dynamic-system-prompt-sections` | 把機器相關的部分移到第一條使用者訊息（提升快取命中率） |
 
 ### 輸出格式
 
@@ -445,7 +446,7 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 | 旗標 | 說明 |
 |------|------|
 | `--mcp-config` | 從 JSON 檔案或字串載入 MCP 伺服器 |
-| `--strict-mcp-config` | 只用 `--mcp-config` 指定的伺服器，忽略其他所有伺服器 |
+| `--strict-mcp-config` | 只用 `--mcp-config` 指定的伺服器，忽略其他所有 |
 
 ### Agent 與子代理
 
@@ -475,7 +476,7 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 | `--safe-mode` | 停用所有自訂設定啟動（排障用） |
 | `--bare` | 最小模式：跳過 hooks、skills、外掛、MCP、memory、CLAUDE.md 的自動探索 |
 | `--restricted` | 受限模式：移除 WebFetch 與執行類內建工具，只載入託管設定和 `--settings`（v2.1.248+） |
-| `--ax-screen-reader` | 螢幕閱讀器友善輸出，強制使用經典轉譯器（v2.1.181+） |
+| `--ax-screen-reader` | 螢幕閱讀器友善輸出，強制經典轉譯器（v2.1.181+） |
 | `--init` | 執行 Setup hooks 的 `init` matcher（僅 print 模式） |
 | `--init-only` | 執行 Setup 和 SessionStart hooks 後結束 |
 | `--maintenance` | 執行 Setup hooks 的 `maintenance` matcher（僅 print 模式） |
@@ -496,17 +497,17 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 |------|------|
 | `--include-hook-events` | 輸出中包含所有 hook 生命週期事件（需 `stream-json`） |
 | `--include-partial-messages` | 包含部分串流事件（需 `--print` + `stream-json`） |
-| `--replay-user-messages` | 在 stdout 上重新送出 stdin 的使用者訊息 |
+| `--replay-user-messages` | 在 stdout 上重新傳送 stdin 的使用者訊息 |
 
 ### 遠端與 Web
 
 | 旗標 | 說明 |
 |------|------|
-| `--remote` | `--cloud` 的已棄用別名，行為與它一致 |
+| `--remote` | `--cloud` 的廢棄別名，行為與它一致 |
 | `--remote-control`, `--rc` | 啟用 Remote Control 的互動工作階段 |
-| `--remote-control-session-name-prefix <prefix>` | 自動產生 Remote Control 工作階段名稱的前綴（預設為主機名稱） |
+| `--remote-control-session-name-prefix <prefix>` | 自動產生 Remote Control 工作階段名稱的前綴（預設主機名稱） |
 | `--channels` | 監聽哪些 MCP 伺服器的通道通知（研究預覽） |
-| `--dangerously-load-development-channels` | 載入不在允許清單裡開發通道，供本機偵錯用 |
+| `--dangerously-load-development-channels` | 載入不在允許清單裡面的開發通道，本機偵錯用 |
 
 ### 瀏覽器整合
 
@@ -520,7 +521,7 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 
 | 旗標 | 說明 |
 |------|------|
-| `--environment <environment-id>` | 在指定的自架環境（ID 以 `ccpool_` 開頭）裡建立雲端工作階段（v2.1.224+） |
+| `--environment <environment-id>` | 在指定自架環境（ID 以 `ccpool_` 開頭）裡建立雲端工作階段（v2.1.224+） |
 | `--ref <branch>` | 搭配 `--environment`，以指定分支為基準建立工作階段 |
 | `--correlation-id <id>` | 搭配 `--environment`，把 ID 傳給 `spawn-runner` hook |
 | `--metadata <key=value>` | 搭配 `--environment`，為工作階段加上標籤，可重複 |
@@ -540,22 +541,22 @@ Claude Code 支援背景工作階段——讓 Agent 在背景跑著，你可以�
 ### 常用組合
 
 ```bash
-# 用 Sonnet 模型快速问答
-claude -p "解释 TCP 三次握手" --model sonnet
+# 用 Sonnet 模型快速問答
+claude -p "解釋 TCP 三次握手" --model sonnet
 
-# 非交互模式，输出 JSON
-claude -p "分析这段代码" --output-format json
+# 非互動模式，輸出 JSON
+claude -p "分析這段程式碼" --output-format json
 
-# 后台启动，自动批准文件编辑
+# 背景啟動，自動批准檔案編輯
 claude --bg --permission-mode acceptEdits
 
-# 自定义系统提示词 + 指定模型
-claude --system-prompt "你是一个 Python 专家" --model opus
+# 自訂系統提示詞 + 指定模型
+claude --system-prompt "你是一個 Python 專家" --model opus
 
-# CI 中使用，跳过权限提示
-claude -p "检查代码风格" --permission-mode bypassPermissions
+# CI 中使用，跳過權限提示
+claude -p "檢查程式碼風格" --permission-mode bypassPermissions
 
-# 从 PR 恢复会话
+# 從 PR 恢復工作階段
 claude --from-pr 123
 ```
 
@@ -629,7 +630,7 @@ claude --from-pr 123
 | `?` | 切換快速鍵說明（全螢幕） |
 | `{` / `}` | 跳到上一個/下一個使用者 prompt |
 | `Ctrl+E` | 切換顯示全部內容 |
-| `[` | 把對話寫入終端 scrollback |
+| `[` | 把對話寫入終端機 scrollback |
 | `v` | 把對話寫入暫存檔並在編輯器中開啟 |
 | `q`、`Ctrl+C`、`Esc` | 退出轉錄檢視 |
 
@@ -657,7 +658,7 @@ Claude Code 有 6 種權限模式。`default` 有一個 `manual` 別名，在 CL
 
 **`Shift+Tab` 迴圈的規則**：從 `auto` 起第一次按回到 `default`；預設鏈是 `default → acceptEdits → plan`；啟用的可選模式排在 `plan` 之後（`bypassPermissions` 在前、`auto` 在後）。`bypassPermissions` 必須在啟動時啟用（`--permission-mode`、兩個 skip 旗標或 `defaultMode`），工作階段中途不能臨時切進去。
 
-**auto 模式**：v2.1.283 起就是互動終端與 VS Code 的起始模式，不再是研究預覽。分類器預設 Sonnet 5，可依組織設定調整；分類器請求可能產生費用。
+**auto 模式**：v2.1.283 起就是互動式終端與 VS Code 的起始模式，不再是研究預覽。分類器預設 Sonnet 5，可依組織設定調整；分類器請求可能產生費用。
 
 **什麼時候用什麼模式？**
 
@@ -692,7 +693,7 @@ Claude Code 有 6 種權限模式。`default` 有一個 `manual` 別名，在 CL
 幾個容易忽略的規則：
 
 - `--model`、`--effort`、`/model` 這類單鍵 flag 不構成獨立一層，依各自的鍵規則覆寫；`--model`、`/model` 又會覆寫 `ANTHROPIC_MODEL`。
-- 環境變數也不構成獨立一層：`ANTHROPIC_MODEL` 覆寫檔案裡的 `model`，`ANTHROPIC_DEFAULT_MODEL` 只在沒有任何檔案設定 `model` 時生效，`CLAUDE_CODE_EFFORT_LEVEL` 覆寫 `--effort` 與 `/effort`。
+- 環境變數也不構成一層：`ANTHROPIC_MODEL` 覆寫檔案裡的 `model`，`ANTHROPIC_DEFAULT_MODEL` 只在沒有任何檔案設定 `model` 時生效，`CLAUDE_CODE_EFFORT_LEVEL` 覆寫 `--effort` 與 `/effort`。
 - 清單鍵（如 `permissions.allow`）會合併而不是整份取代；`fallbackModel`、`modelPicker`、`availableModels` 等例外則整份取值。
 - settings 是嚴格 JSON：註解和尾逗號都會報錯。檔案會被監視，多數變更無需重新啟動；`/status` 的 `Setting sources` 行會顯示實際載入來源。
 
@@ -703,7 +704,7 @@ Claude Code 有 6 種權限模式。`default` 有一個 `manual` 別名，在 CL
 | 使用者 | `~/.claude/settings.json`、`~/.claude/CLAUDE.md`、`~/.claude/rules/`、`~/.claude.json` | 僅自己 |
 | 專案（共用） | `.claude/settings.json`、`./CLAUDE.md` 或 `./.claude/CLAUDE.md`、`.mcp.json` | 團隊透過 git |
 | 專案（本機） | `.claude/settings.local.json`、`./CLAUDE.local.md` | 僅自己（gitignore） |
-| 受管理 | macOS `/Library/Application Support/ClaudeCode/managed-settings.json`（同目錄還有 `managed-settings.d/`、`managed-mcp.json`、受管理的 `CLAUDE.md`）；Linux `/etc/claude-code/`；Windows `C:\Program Files\ClaudeCode\`（不讀取 `ProgramData`） | 所有使用者 |
+| 受管理 | macOS `/Library/Application Support/ClaudeCode/managed-settings.json`（同目錄還有 `managed-settings.d/`、`managed-mcp.json`、受管理 `CLAUDE.md`）；Linux `/etc/claude-code/`；Windows `C:\Program Files\ClaudeCode\`（不讀 `ProgramData`） | 所有使用者 |
 
 `~/.claude.json` 儲存帳號、MCP 與各專案狀態；用 `CLAUDE_CONFIG_DIR` 可以整體變更設定目錄。
 
@@ -744,7 +745,7 @@ Claude Code 有 6 種權限模式。`default` 有一個 `manual` 別名，在 CL
 | 子目錄 | `sub/CLAUDE.md`、`sub/CLAUDE.local.md` | 讀到該目錄檔案時才載入 |
 | 受管理 | 系統目錄的 `CLAUDE.md`，或 `managed-settings.json` 的 `claudeMd` 鍵 | 組織原則 |
 
-- 啟動時載入目前工作目錄**及其每一級父目錄**的 `CLAUDE.md`，內容會拼接而不是覆寫；同目錄下 `CLAUDE.local.md` 排在 `CLAUDE.md` 之後。
+- 啟動時載入目前工作目錄**及其每一級上層目錄**的 `CLAUDE.md`，內容會拼接而不是覆寫；同目錄下 `CLAUDE.local.md` 排在 `CLAUDE.md` 之後。
 - `@path/to/file` 匯入最多 4 跳；相對路徑相對於引用它的檔案，空格要轉義，程式碼區塊裡的 `@` 不生效。
 - 單一 `CLAUDE.md` 超過 4 MiB 會整份略過；建議每份控制在 200 行內。
 - 沒有 `CLAUDE.md` 時可回退到 `AGENTS.md`，由 `/config` 的 Project instructions 決定讀取策略。
@@ -756,18 +757,18 @@ Claude Code 有 6 種權限模式。`default` 有一個 `manual` 別名，在 CL
 
 ### CLAUDE.md（使用者手寫）
 
-你撰寫的指令檔案，Claude 每次啟動都會讀取：目前目錄及各級父目錄的 `CLAUDE.md` 全部拼接，子目錄裡的則按需載入。適合放置專案約定、編碼規範、架構說明。
+你撰寫的指令檔案，Claude 每次啟動都會讀取：目前目錄及各級父目錄的 `CLAUDE.md` 全部串接，子目錄中的則按需載入。適合放置專案約定、編碼規範、架構說明。
 
 ### Auto Memory（Claude 自動寫入）
 
-Claude 在對話中學到的資訊會自動存到 `~/.claude/projects/<project>/memory/` 目錄下。`<project>` 由 git 倉庫衍生，同一倉庫的所有 worktree 和子目錄共享：
+Claude 在對話中學到的資訊會自動存到 `~/.claude/projects/<project>/memory/` 目錄下。`<project>` 由 git 儲存庫衍生，同一儲存庫的所有 worktree 和子目錄共用：
 
 - `MEMORY.md` 是索引檔案，工作階段啟動時載入前 **200 行或 25KB**（先到者為準）
-- 主題檔案不在啟動時載入，由 Claude 按需讀取
+- 主題檔案不會在工作階段啟動時載入，由 Claude 按需讀取
 - 本機工作階段預設開啟；自架環境（非 Claude Tag）預設關閉
 - 透過 `/memory` 或 `autoMemoryEnabled` 切換；可按專案在專案 settings 裡設定 `false`
 - 環境變數 `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` 關閉，`=0` 強制開啟
-- `autoMemoryDirectory` 可更改儲存路徑（絕對路徑或以 `~/` 開頭）
+- `autoMemoryDirectory` 可變更儲存路徑（絕對路徑或以 `~/` 開頭）
 - 記憶檔案不受 `cleanupPeriodDays` 清理，也不會跨機器或同步到雲端環境
 
 主工作階段的 auto memory 不會載入子代理，fork 出來的子代理例外。
@@ -799,15 +800,15 @@ Claude 在對話中學到的資訊會自動存到 `~/.claude/projects/<project>/
 ### MCP 權限規則
 
 ```
-mcp__<server>__<tool>   # 单个工具，allow/deny 都用这个全名
-mcp__<server>           # 整台服务器（主要用于 deny）
+mcp__<server>__<tool>   # 單一工具，allow/deny 都用這個全名
+mcp__<server>           # 整台伺服器（主要用於 deny）
 ```
 
 - 外掛內伺服器命名為 `mcp__plugin_<plugin>_<server>__<tool>`，非 `[A-Za-z0-9_-]` 字元替換為 `_`。
 - allow 規則不要帶 `ruleContent`，帶了不會符合任何呼叫。
 - 工具全名超過 128 字元時不會傳給 Claude。
 
-### MCP Prompts 作為命令
+### MCP Prompts 作為指令
 
 MCP 伺服器暴露的 prompts 會出現在 `/` 選單（形如 `/server:prompt (MCP)`），執行時寫成 `/mcp__<server>__<prompt>`，參數依空白切分：
 
@@ -817,7 +818,7 @@ MCP 伺服器暴露的 prompts 會出現在 `/` 選單（形如 `/server:prompt 
 
 ### 驗證
 
-| 命令 / 入口 | 作用 |
+| 指令 / 入口 | 作用 |
 |---|---|
 | `claude mcp login <name>` | 在 shell 裡走 OAuth，`--no-browser` 列印授權 URL |
 | `claude mcp logout <name>` | 清除已存憑證 |
@@ -864,15 +865,15 @@ matcher 本身有三條規則：`*`、空字串或省略表示全部；只含英
 
 | 類型 | 說明 |
 |------|------|
-| `command` | 執行 shell 命令，stdin 接收 JSON，靠結束碼和 stdout 回傳 |
-| `http` | 把 JSON POST 到 `url`，回應主體按同樣的 JSON 格式解析 |
+| `command` | 執行 shell 指令，stdin 接收 JSON，透過結束碼和 stdout 回傳 |
+| `http` | 將 JSON POST 到 `url`，回應內容依相同的 JSON 格式解析 |
 | `mcp_tool` | 呼叫 MCP 伺服器上的工具，其文字輸出視同 command 的 stdout |
-| `prompt` | 單輪提示交給模型判斷，模型回傳 JSON 決策 |
+| `prompt` | 將單輪提示交給模型判斷，模型回傳 JSON 決策 |
 | `agent` | 啟動一個子代理驗證條件（實驗性，介面可能變動） |
 
 ### 結束碼
 
-| 結束碼 | 含義 | 行為 |
+| 結束碼 | 意義 | 行為 |
 |--------|------|------|
 | 0 | 成功 | 套用 stdout 裡的 JSON 欄位，動作繼續 |
 | 2 | 阻斷錯誤 | 在可阻斷事件上停止動作，stderr 作為理由交給 Claude |
@@ -882,7 +883,7 @@ matcher 本身有三條規則：`*`、空字串或省略表示全部；只含英
 
 ### 設定位置
 
-設定寫在 JSON 設定檔的 `hooks` 鍵下，按 `hooks → 事件名 → matcher 组 → handler` 四層組織。可放 `~/.claude/settings.json`、`.claude/settings.json`、`.claude/settings.local.json`、託管設定、外掛 `hooks/hooks.json`，也可寫在技能或子代理的 frontmatter 裡。`disableAllHooks` 全域關閉，`allowManagedHooksOnly` 只允許託管 hooks。
+設定寫在 JSON 設定檔的 `hooks` 鍵下，按 `hooks → 事件名 → matcher 组 → handler` 四層組織。可放 `~/.claude/settings.json`、`.claude/settings.json`、`.claude/settings.local.json`、受管設定、外掛 `hooks/hooks.json`，也可寫在技能或子代理的 frontmatter 裡。`disableAllHooks` 全域關閉，`allowManagedHooksOnly` 只允許受管 hooks。
 
 ---
 
@@ -895,26 +896,26 @@ matcher 本身有三條規則：`*`、空字串或省略表示全部；只含英
 | `Explore` | 程式碼庫探索，帶 Bash 與 MCP，但不含 Edit/Write |
 | `Plan` | 計畫模式下的唯讀調研 |
 | `general-purpose` | 全部子代理可用工具，複雜多步任務 |
-| `claude` | 兜底代理，背景工作階段的預設代理 |
+| `claude` | 備援代理，背景工作階段的預設代理 |
 | `statusline-setup` | 設定 `/statusline` |
 | `claude-code-guide` | 回答 Claude Code 功能問題 |
 | `web-fetch` | 讀取網頁 |
 
 ### 自訂子代理
 
-在 `.claude/agents/<name>.md`（專案）或 `~/.claude/agents/`（使用者）中定義。同名時優先順序：受控設定 > `--agents` JSON > 專案目錄 > 使用者目錄 > 外掛。
+在 `.claude/agents/<name>.md`（專案）或 `~/.claude/agents/`（使用者）中定義。同名時優先順序：託管設定 > `--agents` JSON > 專案目錄 > 使用者目錄 > 外掛。
 
 ```yaml
 ---
 name: code-reviewer
-description: 代码审查 Agent，在提交前检查 diff
+description: 程式碼審查 Agent，在提交前檢查 diff
 tools: Read, Grep, Glob
 model: sonnet
 effort: high
 permissionMode: plan
 ---
 
-你是一个代码审查专家。检查代码质量问题并给出改进建议。
+你是一個程式碼審查專家。檢查程式碼品質問題並給出改進建議。
 ```
 
 常用 frontmatter 欄位：
@@ -922,8 +923,8 @@ permissionMode: plan
 | 欄位 | 說明 |
 |------|------|
 | `name` / `description` | 必填；`name` 不含 `:`，Claude 靠 `description` 決定何時委派 |
-| `tools` | 允許的工具，逗號分隔或 YAML 清單；省略則繼承全部 |
-| `disallowedTools` | 從繼承清單中移除 |
+| `tools` | 允許的工具，逗號分隔或 YAML 列表；省略則繼承全部 |
+| `disallowedTools` | 從繼承列表中移除 |
 | `model` | `sonnet`、`opus`、`haiku`、`fable`、完整 ID 或 `inherit` |
 | `permissionMode` | `default`、`acceptEdits`、`auto`、`dontAsk`、`bypassPermissions`、`plan` |
 | `maxTurns` / `effort` | 最大回合數 / 推理力度 |
@@ -934,8 +935,8 @@ permissionMode: plan
 
 ```
 Agent(Explore)              # 匹配 Explore 子代理
-Agent(my-custom-agent)      # 匹配自定义子代理
-Agent                       # 允许任意子代理
+Agent(my-custom-agent)      # 匹配自訂子代理
+Agent                       # 允許任意子代理
 ```
 
 `Task(...)` 是 `Agent(...)` 的舊別名，仍然可用。注意子代理 frontmatter 裡用的是 `tools`，不是技能裡的 `allowed-tools`。
@@ -967,7 +968,7 @@ Agent                       # 允许任意子代理
 | `ANTHROPIC_DEFAULT_OPUS_MODEL` / `SONNET` / `HAIKU` | 各別名指向的模型 ID |
 | `CLAUDE_CONFIG_DIR` | 改設定目錄（預設 `~/.claude`） |
 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | `1` 關閉自動記憶，`0` 強制開啟 |
-| `CLAUDE_CODE_PROJECT_DIR_NAME` | 指定 `projects/` 下的目錄名 |
+| `CLAUDE_CODE_PROJECT_DIR_NAME` | 指定 `projects/` 下的目錄名稱 |
 | `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` | `1` 時也載入 `--add-dir` 目錄的 CLAUDE.md |
 | `DISABLE_AUTO_COMPACT` | `1` 關閉自動壓縮，`/compact` 仍可用 |
 | `CLAUDE_CODE_EFFORT_LEVEL` | 覆蓋 `--effort`、`/effort` 與設定 |
@@ -979,17 +980,17 @@ Agent                       # 允许任意子代理
 | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | MCP 呼叫轉背景的閾值，預設 120000，`0` 關閉 |
 | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | 同時執行的子代理上限 |
 | `BASH_DEFAULT_TIMEOUT_MS` / `BASH_MAX_TIMEOUT_MS` | Bash 預設/最大逾時（120000 / 600000） |
-| `CLAUDE_CODE_SHELL` / `CLAUDE_CODE_SHELL_PREFIX` | Bash 工具使用的 shell / 指令包裝前綴 |
+| `CLAUDE_CODE_SHELL` / `CLAUDE_CODE_SHELL_PREFIX` | Bash 工具使用的 shell / 命令包裝前綴 |
 | `CLAUDE_CODE_SKIP_PROMPT_HISTORY` | 不把對話寫入轉錄 |
 | `DISABLE_AUTOUPDATER` | `1` 關閉自動背景更新，`claude update` 仍可用 |
 | `DISABLE_UPDATES` | `1` 關閉全部更新（含手動） |
 | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | 非空即停自動更新、遙測、錯誤回報等 |
-| `CLAUDE_CODE_ENABLE_TELEMETRY` | `1` 啟用 OpenTelemetry 採集 |
+| `CLAUDE_CODE_ENABLE_TELEMETRY` | `1` 啟用 OpenTelemetry 擷取 |
 | `DISABLE_TELEMETRY` | 非空即關閉遙測 |
 | `DEBUG` | `1` 等同 `--debug`，日誌寫到 `~/.claude/debug/` |
-| `CLAUDE_CODE_DEBUG_LOGS_DIR` | 改除錯日誌檔案路徑 |
+| `CLAUDE_CODE_DEBUG_LOGS_DIR` | 改偵錯日誌檔案路徑 |
 | `CLAUDE_CODE_DEBUG_LOG_LEVEL` | `verbose`、`debug`、`info`、`warn`、`error` |
-| `CLAUDE_CODE_AUTO_CONNECT_IDE` | `false` 不自動連接 IDE |
+| `CLAUDE_CODE_AUTO_CONNECT_IDE` | `false` 不自動連線 IDE |
 | `CLAUDE_CODE_SYNTAX_HIGHLIGHT` | `false` 關閉 diff 語法醒目提示 |
 
 ---
@@ -1014,9 +1015,9 @@ Agent                       # 允许任意子代理
 
 Claude 可以在背景非同步執行 bash 指令。`Ctrl+B` 把執行中的指令移到背景；`CLAUDE_AUTO_BACKGROUND_TASKS=1` 可讓長任務自動轉背景，`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` 則完全停用背景任務。結束時自動清理，輸出過大時會被終止。
 
-### 全螢幕轉譯
+### 全螢幕渲染
 
-`/tui fullscreen` 切到無閃爍的 alt-screen 轉譯器，支援滑鼠捲動、`Ctrl+R` 歷史對話框、`/focus` 專注檢視；`/tui classic` 切回經典轉譯器。全螢幕下轉錄檢視器的 `?`、`{`/`}`、`[`、`v` 等快速鍵才完整可用。
+`/tui fullscreen` 切換到無閃爍的 alt-screen 渲染器，支援滑鼠捲動、`Ctrl+R` 歷史對話框、`/focus` 專注檢視；`/tui classic` 切回經典渲染器。全螢幕下轉錄檢視器的 `?`、`{`/`}`、`[`、`v` 等快速鍵才完整可用。
 
 ### 語音輸入
 

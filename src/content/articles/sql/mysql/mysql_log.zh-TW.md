@@ -3,25 +3,26 @@ translationOf: /sql/mysql_log/
 locale: zh-TW
 sourceHash: 3b06aca61949c950d376685d98e547b46fbb75d7316e78821e787eb8a589bfc3
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: MySQL 日誌詳解
 description: 詳解 MySQL 日誌系統，包括錯誤日誌、慢查詢日誌、binlog、redo log 和 undo log 的作用與使用。
 ---
 ## 前言
 
-MySQL 日誌主要包括錯誤日誌、一般查詢日誌、慢查詢日誌、交易日誌、二進位日誌、回滾日誌幾大類。
+MySQL 日誌 主要包括錯誤日誌、一般查詢日誌、慢查詢日誌、交易日誌、二進位日誌、回滾日誌幾大類。
 
 其中，比較重要是屬二進位日誌 binlog 和重做日誌 redo log 和回滾日誌 undo log。
 
 主要作用：
-1. **錯誤日誌（Error Log）**：記錄 MySQL 啟動、執行和停止過程中發生的錯誤資訊，協助診斷問題。
+1. **錯誤日誌（Error Log）**：記錄 MySQL 啟動、執行和停止過程中發生的錯誤資訊，幫助診斷問題。
 
-2. **一般查詢日誌（General Query Log）**：記錄 MySQL 伺服器的啟動關閉資訊，用戶端的連線資訊，以及更新、查詢的 SQL 語句等。
+2. **一般查詢日誌（General Query Log）**：記錄 MySQL 伺服器的啟動關閉資訊，客戶端的連線資訊，以及更新、查詢的 SQL 語句等。
 
-3. **慢查詢日誌（Slow Query Log）**：記錄執行時間超過 long_query_time 值的所有 SQL 語句。這個時間值是可設定的，預設情況下，慢查詢日誌功能是關閉的。
+3. **慢查詢日誌（Slow Query Log）**：記錄執行時間超過 long_query_time 值的所有 SQL 語句。這個時間值是可配置的，預設情況下，慢查詢日誌功能是關閉的。
 
-4. **重做日誌（Redo Log）**：記錄對於 InnoDB 資料表的每個寫入操作，不是 SQL 層級的，而是實體層級的，主要用於崩潰復原。
+4. **重做日誌（Redo Log）**：記錄對於 InnoDB 表的每個寫入操作，不是 SQL 級別的，而是實體級別的，主要用於崩潰恢復。
 
 5. **二進位日誌（Binary Log，binlog）**：記錄所有修改資料庫狀態的 SQL 語句，以及每個語句的執行時間，如 INSERT、UPDATE、DELETE 等，但不包括 SELECT 和 SHOW 這類的操作。
 
@@ -52,15 +53,15 @@ MySQL 中資料是以頁為單位，查詢一條記錄，會從硬碟把這條�
 **工作流程：**
 
 ```text
-事务修改数据
+交易修改資料
     ↓
-数据先写入 Buffer Pool（内存）
+資料先寫入 Buffer Pool（記憶體）
     ↓
-同时生成 Redo Log（prepare 状态）
+同時產生 Redo Log（prepare 狀態）
     ↓
-事务提交 → Redo Log 写盘并标记 commit
+交易提交 → Redo Log 寫入磁碟並標記 commit
     ↓
-后台线程异步刷脏页到磁盘
+背景執行緒非同步刷髒頁到磁碟
 ```
 
 ### 刷盤機制
@@ -70,7 +71,7 @@ MySQL 中資料是以頁為單位，查詢一條記錄，會從硬碟把這條�
 1. **事務提交時（最核心）**：當事務提交時，log buffer 裡的 redo log 會被刷新到磁碟（可以透過`innodb_flush_log_at_trx_commit`參數控制，後文會提到）。
 2. **redo log buffer 空間不足時**：這是 InnoDB 的一種主動容量管理策略，旨在避免因緩衝區寫滿而導致使用者執行緒阻塞。
     - 當 redo log buffer 的已用空間超過其總容量的**一半 (50%)** 時，後台執行緒會**主動**將這部分日誌刷新到磁碟，為後續的日誌寫入騰出空間，這是一種「未雨綢繆」的優化。
-    - 如果因為大事務或 I/O 繁忙導致 buffer 被**完全寫滿**，那麼所有試圖寫入新日誌的使用者執行緒都會被**阻塞**，並強制進行一次同步刷盤，直到有可用空間為止。這種情況會影響資料庫效能，應盡量避免。
+    - 如果因為大事務或 I/O 繁忙導致 buffer 被**完全寫滿**，那麼所有試圖寫入新日誌的使用者執行緒都會被**阻塞**，並強制進行一次同步刷盤，直到有可用空間為止。這種情況會影響資料庫效能，應儘量避免。
 3. **觸發檢查點 (Checkpoint) 時**：Checkpoint 是 InnoDB 為了縮短崩潰恢復時間而設計的核心機制。當 Checkpoint 被觸發時，InnoDB 需要將在此檢查點之前的所有髒頁刷寫到磁碟。根據 **Write-Ahead Logging (WAL)** 原則，資料頁寫入磁碟前，其對應的 redo log 必須先落盤。因此，執行 Checkpoint 操作必然會確保相關的 redo log 也已經被刷新到了磁碟。
 4. **後台執行緒週期性刷新**：InnoDB 有一個後台的 master thread，它會大約每秒執行一次例行任務，其中就包括將 redo log buffer 中的日誌刷新到磁碟。這個機制是 `innodb_flush_log_at_trx_commit` 設定為 0 或 2 時的主要持久化保障。
 5. **正常關閉伺服器**：在 MySQL 伺服器正常關閉的過程中，為了確保所有已提交事務的資料都被完整保存，InnoDB 會執行一次最終的刷盤操作，將 redo log buffer 中剩餘的全部日誌都清空並寫入磁碟檔案。
@@ -130,7 +131,7 @@ MySQL 中資料是以頁為單位，查詢一條記錄，會從硬碟把這條�
 如果是寫 redo log，一行記錄可能就佔幾十 `Byte`，只包含表空間號、資料頁號、磁碟檔案偏移
 量、更新值，再加上是順序寫，所以刷盤速度很快。
 
-所以用 redo log 形式記錄修改內容，效能遠遠超過刷資料頁的方式，讓資料庫的並發能力更強。
+所以用 redo log 形式記錄修改內容，效能遠遠超過刷資料頁的方式，讓資料庫的併發能力更強。
 
 ---
 
@@ -156,9 +157,9 @@ binlog 日誌有三種格式，可以透過`binlog_format`參數指定。
 
 `update_time=now()`變成了具體的時間`update_time=1627112756247`，條件後面的 @1、@2、@3 都是該行資料第 1 個~3 個欄位的原始值（**假設這張表只有 3 個欄位**）。
 
-這樣就能保證同步資料的一致性，通常情況下都是指定為`row`，這樣可以為資料庫的復原與同步帶來更好的可靠性。
+這樣就能保證同步資料的一致性，通常情況下都是指定為`row`，這樣可以為資料庫的恢復與同步帶來更好的可靠性。
 
-但是這種格式，需要更大的容量來記錄，比較佔用空間，復原與同步時會更消耗 IO 資源，影響執行速度。
+但是這種格式，需要更大的容量來記錄，比較佔用空間，恢復與同步時會更消耗 IO 資源，影響執行速度。
 
 所以就有了一種折中的方案，指定為`mixed`，記錄的內容是前兩者的混合。
 
@@ -177,17 +178,17 @@ binlog 的寫入時機也非常簡單，事務執行過程中，先把日誌寫�
 Binlog 在事務提交階段，由 Server 層統一寫入 binlog cache，並在提交時根據配置刷盤，從而保證事務的持久性和主從複製的一致性。
 
 ```text
-事务执行 SQL
+事務執行 SQL
    ↓
 生成 Binlog Event
    ↓
-写入 Binlog Cache（内存）
+寫入 Binlog Cache（記憶體）
    ↓
-事务进入提交阶段
+事務進入提交階段
    ↓
-根据 sync_binlog 决定是否刷盘
+根據 sync_binlog 決定是否刷盤
    ↓
-事务提交完成
+事務提交完成
 ```
 
 **寫入 Binlog Cache（記憶體）**
@@ -239,17 +240,17 @@ MySQL 的兩階段提交是為了保證 **Redo Log（InnoDB）和 Binlog（Serve
 
 兩階段提交流程：
 ```text
-1. 执行事务 SQL
+1. 執行交易 SQL
 2. 修改 Buffer Pool
-3. 写 Undo Log（用于回滚 / MVCC）
+3. 寫 Undo Log（用於回滾 / MVCC）
 
------- 第一阶段（Prepare）------
-4. 写 Redo Log（prepare 状态）并刷盘
+------ 第一階段（Prepare）------
+4. 寫 Redo Log（prepare 狀態）並刷盤
 
------- 第二阶段（Commit）-------
-5. 写 Binlog（并根据 sync_binlog 决定是否刷盘）
-6. 写 Redo Log（commit 状态）
-7. 事务提交完成
+------ 第二階段（Commit）-------
+5. 寫 Binlog（並根據 sync_binlog 決定是否刷盤）
+6. 寫 Redo Log（commit 狀態）
+7. 交易提交完成
 ```
 
 ---
@@ -273,17 +274,17 @@ delete from user where id = 1;
 
 那麼此時 undo log 會記錄一條對應的 insert 語句**反向操作的語句**，以保證在事務回滾時，將資料還原回去。
 ```sql
-insert into user (id, 字段1, 字段2, ...) values (1, 原始值1, 原始值2, ...);
+insert into user (id, field_1, field_2, ...) values (1, original_value_1, original_value_2, ...);
 ```
 
 如我們執行一條update語句：
 ```sql
-update user set name = "李四" where id = 1;   ---修改之前name=张三
+update user set name = "Li Si" where id = 1;   ---修改之前name=張三
 ```
 
 此時undo log會記錄一條相反的update語句，如下：
 ```sql
-update user set name = "张三" where id = 1;
+update user set name = "Zhang San" where id = 1;
 ```
 
 如果這個修改出現異常，可以使用 undo log 日誌來實現回滾操作，以保證事務的一致性。

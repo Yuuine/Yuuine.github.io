@@ -3,8 +3,9 @@ translationOf: /juc/thread_pool_details/
 locale: zh-TW
 sourceHash: 45734f20508746a4adc17487a51046969f199aca04fce4ac6fba30bf85158945
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: 執行緒池詳解
 description: 詳解 Java 執行緒池的工作原理、核心參數配置及最佳實踐，提升系統效能和回應速度。
 ---
@@ -26,7 +27,7 @@ description: 詳解 Java 執行緒池的工作原理、核心參數配置及最�
 
 ### Java Executor 框架介紹
 
-`Executor` 框架是 `java.util.concurrent` 套件中提供的並行程式設計核心元件，自 `Java 5` 引入以來，它顯著簡化了多執行緒任務的管理。此框架的核心設計理念是將「任務的提交」與「任務的執行」解耦，從而實現執行緒的高效複用與管理，避免直接使用 `Thread` 類別所帶來的資源開銷與複雜性。
+`Executor` 框架是 `java.util.concurrent` 套件中提供的並行程式設計核心元件，自 `Java 5` 引入以來，它顯著簡化了多執行緒任務的管理。此框架的核心設計理念是將「任務的提交」與「任務的執行」解耦，從而實現執行緒的高效復用與管理，避免直接使用 `Thread` 類別所帶來的資源開銷與複雜性。
 
 除此之外，`Executor` 還有助於避免 this 逃逸問題。
 > 在傳統的多執行緒程式設計中，如果一個物件在其建構函式中啟動了一個執行緒，並將 `this` 參照傳遞給該執行緒，可能會導致該物件在完全建構之前就被其他執行緒存取，從而引發不可預期的行為。透過使用 `Executor` 框架，任務的提交與執行被分離，避免了在物件建構過程中啟動執行緒，從而有效防止了 this 逃逸問題。
@@ -41,15 +42,15 @@ description: 詳解 Java 執行緒池的工作原理、核心參數配置及最�
 
 ```java
     /**
-     * 用给定的初始参数创建一个新的ThreadPoolExecutor。
+     * 使用給定的初始參數建立一個新的 ThreadPoolExecutor。
      */
-    public ThreadPoolExecutor(int corePoolSize,//线程池的核心线程数量
-                              int maximumPoolSize,//线程池的最大线程数
-                              long keepAliveTime,//当线程数大于核心线程数时，多余的空闲线程存活的最长时间
-                              TimeUnit unit,//时间单位
-                              BlockingQueue<Runnable> workQueue,//任务队列，用来储存等待执行任务的队列
-                              ThreadFactory threadFactory,//线程工厂，用来创建线程，一般默认即可
-                              RejectedExecutionHandler handler//拒绝策略，当提交的任务过多而不能及时处理时，我们可以定制策略来处理任务
+    public ThreadPoolExecutor(int corePoolSize,//執行緒池的核心執行緒數量
+                              int maximumPoolSize,//執行緒池的最大執行緒數
+                              long keepAliveTime,//當執行緒數大於核心執行緒數時，多餘的空閒執行緒存活的最長時間
+                              TimeUnit unit,//時間單位
+                              BlockingQueue<Runnable> workQueue,//任務佇列，用來儲存等待執行任務的佇列
+                              ThreadFactory threadFactory,//執行緒工廠，用來建立執行緒，一般預設即可
+                              RejectedExecutionHandler handler//拒絕策略，當提交的任務過多而無法及時處理時，我們可以自訂策略來處理任務
                                ) {
         if (corePoolSize < 0 ||
             maximumPoolSize <= 0 ||
@@ -69,7 +70,7 @@ description: 詳解 Java 執行緒池的工作原理、核心參數配置及最�
 
 `ThreadPoolExecutor` 3 個最重要的參數：
 
-- `corePoolSize` : 執行緒池中始終保持存活的核心執行緒數，即使閒置也不會被回收（除非設定 `allowCoreThreadTimeOut`）。
+- `corePoolSize` : 執行緒池中始終保持存活的的核心執行緒數，即使閒置也不會被回收（除非設定 `allowCoreThreadTimeOut`）。
 - `maximumPoolSize` : 執行緒池允許建立的最大執行緒數量。當核心執行緒都在忙碌且任務佇列已滿時，會建立新執行緒直到達到此數量。
 - `workQueue`: 新任務來的時候會先判斷目前執行的執行緒數量是否達到核心執行緒數，如果達到的話，新任務就會被存放在佇列中。
 
@@ -123,9 +124,9 @@ ExecutorService customPool = new ThreadPoolExecutor(
     5,                  // corePoolSize
     10,                 // maximumPoolSize
     60L, TimeUnit.SECONDS,  // keepAliveTime
-    new ArrayBlockingQueue<>(100),  // 有界队列，容量100
+    new ArrayBlockingQueue<>(100),  // 有界佇列，容量100
     Executors.defaultThreadFactory(),
-    new ThreadPoolExecutor.CallerRunsPolicy()  // 拒绝策略
+    new ThreadPoolExecutor.CallerRunsPolicy()  // 拒絕策略
 );
 ```
 
@@ -134,8 +135,8 @@ ExecutorService customPool = new ThreadPoolExecutor(
 透過`Executors`工具類別可以建立多種類型的執行緒池，包括：
 
 - `FixedThreadPool`：固定執行緒數量的執行緒池。該執行緒池中的執行緒數量始終不變。當有一個新的任務提交時，執行緒池中若有閒置執行緒，則立即執行。若沒有，則新的任務會被暫存在一個任務佇列中，待有執行緒閒置時，便處理在任務佇列中的任務。
-- `SingleThreadExecutor`： 只有一個執行緒的執行緒池。若多於一個任務被提交到該執行緒池，任務會被保存在一個任務佇列中，待執行緒閒置，按先入先出的順序執行佇列中的任務。
-- `CachedThreadPool`： 可根據實際情況調整執行緒數量的執行緒池。執行緒池的執行緒數量不確定，但若有閒置執行緒可以複用，則會優先使用可複用的執行緒。若所有執行緒均在工作，又有新的任務提交，則會建立新的執行緒處理任務。所有執行緒在目前任務執行完畢後，將返回執行緒池進行複用。
+- `SingleThreadExecutor`： 只有一個執行緒的執行緒池。若多餘一個任務被提交到該執行緒池，任務會被保存在一個任務佇列中，待執行緒閒置，按先入先出的順序執行佇列中的任務。
+- `CachedThreadPool`： 可根據實際情況調整執行緒數量的執行緒池。執行緒池的執行緒數量不確定，但若有閒置執行緒可以復用，則會優先使用可復用的執行緒。若所有執行緒均在工作，又有新的任務提交，則會建立新的執行緒處理任務。所有執行緒在目前任務執行完畢後，將返回執行緒池進行復用。
 - `ScheduledThreadPool`：給定的延遲後執行任務或者定期執行任務的執行緒池。
 
 《阿里巴巴 Java 開發手冊》強制執行緒池不允許使用 `Executors` 去建立，而是透過 `ThreadPoolExecutor` 建構函式的方式，這樣的處理方式能夠更加明確執行緒池的執行規則，規避資源耗盡的風險
@@ -157,18 +158,18 @@ ExecutorService customPool = new ThreadPoolExecutor(
 設計目標：**減少執行緒切換開銷**，最大化 CPU 利用率
 推薦配置：
 ```text
-corePoolSize = CPU 核数
-maximumPoolSize = CPU 核数 + 1
-workQueue = 有界队列
+corePoolSize = CPU 核心數
+maximumPoolSize = CPU 核心數 + 1
+workQueue = 有界佇列
 ```
 
 2. IO 密集型任務
 特點：大量阻塞（DB/RPC/HTTP等）
 設計目標：**阻塞時仍能充分利用 CPU 資源**
 ```text
-corePoolSize = CPU 核数 * 2 ~ CPU 核数 * 4
+corePoolSize = CPU 核心數 * 2 ~ CPU 核心數 * 4
 maximumPoolSize = 更大
-workQueue = 有界队列
+workQueue = 有界佇列
 ```
 
 ---

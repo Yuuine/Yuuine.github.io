@@ -120,7 +120,7 @@ app/  ──▶  views/  ──▶  components/  ──▶  lib/  ──▶  con
 
 侧车文件的 `translationOf` 是唯一关联键，文件名后缀只做组织约定；移动源文件不会丢译文，找不到原文的孤儿译文会让构建失败。`sourceHash` 的算法在 `lib/source-hash.mjs`，加载器与翻译脚本共用，避免两份实现漂移。
 
-机翻脚本只译散文：代码块、行内代码、公式、URL、HTML 与 Mermaid 图内标签保持原样；落盘前用 remark 做 AST 结构比对，不通过的译文不写文件。`reviewed: true` 的译文不会被默认覆盖。
+机翻脚本先保护代码块、行内代码、公式、URL 和 HTML，再对代码块做可译单元翻译：注释、自然语言字符串、Mermaid/纯文本图标签、Shell 中文参数按语言抽取后交给模型；SQL 标识符只在 `all` 模式翻译。代码 token、引号、转义、缩进和图示语法由脚本保留。落盘前用 remark 做整体结构校验，并逐单元比较代码骨架；单元之外的代码被改动或模型插入换行时只保留该单元，不丢弃整块。代码翻译范围记在侧车的 `codeMode`（`none` / `comments` / `human` / `all`，缺省 `none`）。`reviewed: true` 的译文不会被默认覆盖。
 
 ---
 

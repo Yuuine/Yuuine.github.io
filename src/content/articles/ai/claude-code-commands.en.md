@@ -3,8 +3,9 @@ translationOf: /ai/claude-code-commands/
 locale: en
 sourceHash: 31534ac220af175cdb74a12a0b9d2a637184bd24d9abd9c56f58fa8fcbf41c49
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: Claude Code Command Reference
 description: >-
   A modular reference manual for Claude Code commands (updated 2026-12): CLI
@@ -12,69 +13,69 @@ description: >-
   configuration system, memory system, MCP integration, Hooks, subagents, and
   environment variables.
 ---
-Claude Code commands fall into three types: **CLI commands** (typed in the terminal), **slash commands** (typed in interactive mode as `/xxx`), and **keyboard shortcuts**. This article organizes all of them, categorized by module, with important commands explained clearly.
+Claude Code commands fall into three types: **CLI commands** (typed in the terminal), **slash commands** (typed in interactive mode as `/xxx`), and **keyboard shortcuts**. This article organizes all of them, categorized by module, and explains how to use the important commands clearly.
 
 > Source: [code.claude.com/docs](https://code.claude.com/docs/en/cli-reference.md)
 
-> **2026-12 update**: Added `/ship`, `/steward`, `/subtask`, `/restart`, `/autocompact`, `/voice`, `/import`, `/list-agents`, and the artifacts/design series of commands; `/review` changed to an alias of `/code-review`, `/ultraplan` has been removed; Hooks events increased to 34; added flags such as `--cloud`, `--desktop`, `--restricted`, and `--autocompact`.
+> **2026-12 update**: Added `/ship`, `/steward`, `/subtask`, `/restart`, `/autocompact`, `/voice`, `/import`, `/list-agents` and the artifacts/design series of commands; `/review` changed to an alias of `/code-review`; `/ultraplan` has been removed; Hooks events increased to 34; added flags such as `--cloud`, `--desktop`, `--restricted`, `--autocompact`.
 
 ---
 
 ## Command Tree Overview
 
 ```
-Claude Code 命令
-├── CLI 命令（终端中使用）
-│   ├── 启动与会话
-│   ├── 认证
-│   ├── 后台会话管理
-│   ├── MCP 与插件
-│   ├── 诊断与维护
-│   ├── 远程与部署
-│   └── 自动模式
-├── 斜杠命令（交互模式中使用）
-│   ├── 会话管理
-│   ├── 模型与推理
-│   ├── 权限与配置
-│   ├── 记忆与上下文
-│   ├── MCP 与集成
-│   ├── 代码审查与 Diff
-│   ├── Agent 与并行
-│   ├── 技能与插件
-│   ├── UI 与显示
-│   ├── 辅助命令
-│   ├── 内容与设计（技能）
-│   └── 其他
-├── CLI 标志（启动参数）
-│   ├── 会话控制
-│   ├── 模型与推理
-│   ├── 权限
-│   ├── 系统提示词
-│   ├── 输出格式
-│   ├── MCP 配置
-│   ├── Agent 与子代理
-│   ├── 目录与文件
-│   ├── 调试
-│   ├── 配置
-│   ├── Hooks 与事件
-│   ├── 远程与 Web
-│   ├── 浏览器集成
-│   ├── 自托管环境
-│   └── 其他
-├── 键盘快捷键
-│   ├── 通用控制
-│   ├── 文本编辑
-│   ├── 多行输入
-│   ├── 转录查看器
-│   └── 语音输入
-├── 权限模式
-├── 配置系统
-├── 记忆系统
-├── MCP 集成
-├── Hooks 系统
-├── 子代理
-├── 环境变量
-└── 特殊模式
+Claude Code Commands
+├── CLI Commands (used in terminal)
+│   ├── Startup and Session
+│   ├── Authentication
+│   ├── Background Session Management
+│   ├── MCP and Plugins
+│   ├── Diagnostics and Maintenance
+│   ├── Remote and Deployment
+│   └── Auto Mode
+├── Slash Commands (used in interactive mode)
+│   ├── Session Management
+│   ├── Model and Reasoning
+│   ├── Permissions and Configuration
+│   ├── Memory and Context
+│   ├── MCP and Integration
+│   ├── Code Review and Diff
+│   ├── Agent and Parallelism
+│   ├── Skills and Plugins
+│   ├── UI and Display
+│   ├── Auxiliary Commands
+│   ├── Content and Design (Skills)
+│   └── Other
+├── CLI Flags (startup parameters)
+│   ├── Session Control
+│   ├── Models and Inference
+│   ├── Permissions
+│   ├── System Prompt
+│   ├── Output Format
+│   ├── MCP Configuration
+│   ├── Agents and Subagents
+│   ├── Directories and Files
+│   ├── Debugging
+│   ├── Configuration
+│   ├── Hooks and Events
+│   ├── Remote and Web
+│   ├── Browser Integration
+│   ├── Self-Hosted Environment
+│   └── Other
+├── Keyboard Shortcuts
+│   ├── General Controls
+│   ├── Text Editing
+│   ├── Multi-line Input
+│   ├── Transcript Viewer
+│   └── Voice Input
+├── Permission Modes
+├── Configuration System
+├── Memory System
+├── MCP Integration
+├── Hooks system
+├── Subagents
+├── Environment variables
+└── Special modes
 ```
 
 ---
@@ -100,11 +101,11 @@ Commands used directly in the terminal without entering interactive mode.
 `claude -p` is the most commonly used non-interactive usage. Use it when writing scripts or doing CI integration:
 
 ```bash
-# 让 Claude 解释一段代码
-cat src/main.py | claude -p "解释这段代码的作用"
+# Ask Claude to explain a piece of code
+cat src/main.py | claude -p "Explain what this code does"
 
-# 直接提问
-claude -p "用 Java 写一个快速排序"
+# Ask a question directly
+claude -p "Write a quicksort in Java"
 ```
 
 ### Authentication
@@ -113,7 +114,7 @@ claude -p "用 Java 写一个快速排序"
 |------|------|
 | `claude auth login` | Log in. `--email` pre-fills the email, `--sso` forces SSO, `--console` logs in with Anthropic Console API billing |
 | `claude auth logout` | Log out |
-| `claude auth status` | Output authentication status as JSON (`--text` for human-readable). Includes `authMethod`, `configDirectory`, and since v2.1.318 includes `loginExpiresAt`; exit code 0 if logged in, 1 if not |
+| `claude auth status` | Output authentication status as JSON (`--text` for human-readable). Includes `authMethod`, `configDirectory`, and since v2.1.318 includes `loginExpiresAt`; exit code 0 if logged in, 1 if not logged in |
 
 ### Background Session Management
 
@@ -122,13 +123,13 @@ Claude Code supports background sessions—let the Agent run in the background w
 | Command | Description |
 |------|------|
 | `claude agents` | Open the Agent view. `--cwd` shows only sessions in the specified directory, `--json` outputs active sessions (`--json --all` includes completed ones); can take `--permission-mode`, `--model`, `--effort`, `--agent` as defaults for new sessions |
-| `claude attach <id\|name>` | Attach a background session to the current terminal (since v2.1.290, a partial name can be used) |
-| `claude logs <id\|name>` | View the latest output of a background session |
+| `claude attach <id\|name>` | Attach a background session to the current terminal (since v2.1.290, only part of the name is needed) |
+| `claude logs <id\|name>` | View the most recent output of a background session |
 | `claude stop <id>` | Stop a background session (alias: `claude kill`) |
 | `claude respawn <id>` | Restart a background session; `--all` restarts all running sessions |
 | `claude rm <id>` | Remove a background session from the list; the transcript remains locally |
-| `claude daemon status` | View the background session supervisor's status, version, socket directory, and worker count |
-| `claude daemon logs` | Tail the supervisor log `~/.claude/daemon.log` |
+| `claude daemon status` | View the status, version, socket directory, and worker count of the background session supervisor |
+| `claude daemon logs` | Follow the supervisor log `~/.claude/daemon.log` |
 | `claude daemon run` | Run the supervisor in the foreground and print logs |
 | `claude daemon stop --any` | Stop the supervisor and the sessions it manages; `--keep-workers` keeps running sessions |
 
@@ -146,7 +147,7 @@ Claude Code supports background sessions—let the Agent run in the background w
 
 | Command | Description |
 |------|------|
-| `claude doctor` | Read-only diagnosis of installation and settings without starting a session; `/doctor` within a session can also apply fixes |
+| `claude doctor` | Read-only diagnostics of installation and settings without starting a session; `/doctor` within a session can also make fixes |
 | `claude purge [path]` | Delete the project's local state (transcripts, task lists, debug logs, edit history, `~/.claude.json` entries). `--dry-run` previews, `-y` skips confirmation |
 | `claude import [source]` | Import configuration from Codex, Gemini CLI, or Cursor; `--dry-run`, `--yes` |
 | `claude setup-token` | Generate a long-lived OAuth token for CI/scripts |
@@ -172,7 +173,7 @@ Claude Code supports background sessions—let the Agent run in the background w
 
 ## Slash Commands
 
-Commands used in interactive mode, starting with `/`. Entries marked "Skill" are built-in skills (essentially a prompt handed to Claude), and those marked "Workflow" are built-in dynamic workflows; availability varies by plan, platform, and environment, so the commands different accounts see are not entirely the same.
+Commands used in interactive mode, starting with `/`. Entries marked "Skill" are built-in skills (essentially a prompt handed to Claude), and entries marked "Workflow" are built-in dynamic workflows; availability varies by plan, platform, and environment, so the commands different accounts see are not entirely the same.
 
 ### Session Management
 
@@ -188,7 +189,7 @@ Commands used in interactive mode, starting with `/`. Entries marked "Skill" are
 | `/rename [name]` | Rename the current session |
 | `/exit` | Exit. Alias: `/quit` |
 | `/export [filename]` | Export the conversation as plain text; v2.1.327+ refuses to overwrite an existing file |
-| `/rewind` | Roll back the conversation and/or code to a previous state. Aliases: `/checkpoint`, `/undo` |
+| `/rewind` | Rewind the conversation and/or code to a previous state. Aliases: `/checkpoint`, `/undo` |
 | `/teleport` | Pull a cloud session into the local terminal. Alias: `/tp` |
 | `/recap` | Generate a one-line session summary |
 | `/restart` | Restart Claude Code and resume the current session, used to apply installed updates |
@@ -197,10 +198,10 @@ Commands used in interactive mode, starting with `/`. Entries marked "Skill" are
 **`/compact` is one of your most-used commands.** Claude Code's context window is limited, and long conversations fill it up. `/compact` has Claude compress the previous conversation into a summary, freeing up space to keep chatting. You can also give it instructions:
 
 ```
-/compact 保留所有关于数据库迁移的讨论
+/compact keep all discussions about database migration
 ```
 
-**`/rewind` is very useful but many people don't know about it.** If Claude changed a bunch of code but you realize the direction is wrong, `/rewind` can roll back to an earlier point without manually running git reset.
+**`/rewind` is very useful but many people don't know about it.** If Claude has changed a bunch of code but you realize the direction is wrong, `/rewind` can rewind to an earlier point without manually running git reset.
 
 ### Model and Reasoning
 
@@ -211,21 +212,21 @@ Commands used in interactive mode, starting with `/`. Entries marked "Skill" are
 | `/advisor [fable\|opus\|sonnet\|模型 ID\|off]` | Enable/disable the advisor tool |
 | `/fast [on\|off]` | Toggle fast mode |
 
-**`/effort` controls how deeply Claude thinks.** `low` is fastest and cheapest, suitable for simple Q&A; `max` is slowest and most expensive but reasons most deeply, suitable for complex architecture design. `auto` lets Claude decide for itself. For everyday development, `medium` or `high` is enough.
+**`/effort` controls how deeply Claude thinks.** `low` is the fastest and cheapest, suitable for simple Q&A; `max` is the slowest and most expensive but reasons most deeply, suitable for complex architecture design. `auto` lets Claude decide for itself. For everyday development, `medium` or `high` is enough.
 
 ### Permissions and Configuration
 
 | Command | Description |
 |------|------|
 | `/permissions` | Manage allow/ask/deny rules, working directories, and auto mode denial records. Alias: `/allowed-tools` |
-| `/config [key=value ...]` | Open the settings interface; you can also use `/config theme=dark` to set a value directly (`-p` available). Alias: `/settings` |
+| `/config [key=value ...]` | Open the settings interface; you can also set a value directly with `/config theme=dark` (`-p` is available). Alias: `/settings` |
 | `/auto-mode-setup` | Draft `autoMode.environment` entries from the project and recent sessions |
 | `/update-config [request]` | Skill: describe settings changes in natural language, and Claude edits the corresponding settings.json |
 | `/login` / `/logout` | Log in / log out |
 | `/status` | Open the Status page of the settings interface (version, model, account, connection) |
 | `/sandbox` | Toggle sandbox mode |
 | `/privacy-settings` | View/update privacy settings (Pro/Max/Ultra) |
-| `/rate-limit-options` | Continue options when usage is limited (wait for auto-continue, add quota, upgrade) |
+| `/rate-limit-options` | Continue options when usage is limited (wait for auto-continue, add credits, upgrade) |
 
 ### Memory and Context
 
@@ -252,32 +253,32 @@ Commands used in interactive mode, starting with `/`. Entries marked "Skill" are
 
 | Command | Description |
 |------|------|
-| `/diff` | Interactive diff viewer for viewing uncommitted changes and per-turn diffs |
+| `/diff` | Interactive diff viewer to see uncommitted changes and per-turn diffs |
 | `/code-review [low\|medium\|high\|xhigh\|max\|ultra] [--fix] [--comment] [--max-findings n\|all\|default] [pr#\|branch\|path]` | Skill: review a diff, PR, or path; `ultra` uses cloud multi-agent. Aliases: `/review`, `/ship:review` |
-| `/review [...]` | Alias of `/code-review`, same parameters |
-| `/simplify [target]` | Skill: four agents find cleanup opportunities in parallel and fix them |
+| `/review [...]` | Alias of `/code-review`, same arguments |
+| `/simplify [target]` | Skill: four agents work in parallel to find cleanup opportunities and fix them |
 | `/security-review` | Analyze security vulnerabilities in the current branch relative to origin's default branch |
 | `/ultrareview [PR or branch]` | Cloud deep review; the preferred form is `/code-review ultra` |
 | `/ship [level] [pr] [+bot]` | Skill: commit and push, open a PR, review, and continuously fix CI and comments |
-| `/steward [pr] [+bot]` | Skill: only babysit an existing PR and fix it, without doing an initial review |
+| `/steward [pr] [+bot]` | Skill: only babysit an existing PR and fix it, without an initial review |
 | `/claude-approvals [request]` | Skill: edit/explain Claude Approvals policies |
 | `/autofix-pr [prompt]` | Cloud session watches the current branch's PR and automatically fixes CI and comments |
 
-**`/diff` is a must-see before committing.** It's not just `git diff`—it can show what changes Claude made per conversation turn, making it easy to review step by step. If you find a problem with a turn's changes, just `/rewind` to roll back to before that turn.
+**`/diff` is a must-see before committing.** It's not just `git diff`—it can show which changes Claude made per conversation turn, making it easy to review step by step. If you find a problem with a turn's changes, just `/rewind` to rewind to before that turn.
 
 ### Agents and Parallelism
 
 | Command | Description |
 |------|------|
 | `/agents` | Prompt to manage subagents with Claude or by directly editing `.claude/agents/` |
-| `/list-agents` | List messageable subagents, teammates, and other sessions. Alias: `/peers` |
+| `/list-agents` | List subagents, teammates, and other sessions that can be messaged. Alias: `/peers` |
 | `/batch <instruction>` | Skill: orchestrate large-scale parallel changes, one subagent per worktree |
 | `/background [prompt]` | Detach the current session into a background Agent. Alias: `/bg` |
 | `/tasks` | View/manage background tasks. Alias: `/bashes` |
 | `/stop` | Stop the current background session |
 | `/workflows` | View workflow progress |
 
-**`/batch` is a powerful tool for handling large-scale changes.** For example, "add health check endpoints to all microservices"—`/batch` splits the task into 5-30 units, each running a subagent in its own worktree in parallel.
+**`/batch` is a powerful tool for handling large-scale changes.** For example, "add health check endpoints to all microservices"—`/batch` splits the task into 5-30 units, each running a subagent in parallel in its own worktree.
 
 ### Skills and Plugins
 
@@ -302,7 +303,7 @@ Commands used in interactive mode, starting with `/`. Entries marked "Skill" are
 | `/focus` | Focus view: keep only the last prompt, tool summaries, and final reply |
 | `/color [color\|default]` | Set the prompt bar color |
 | `/scroll-speed` | Adjust mouse wheel speed (fullscreen only) |
-| `/statusline` | Configure the status bar; with no arguments, auto-generate from the shell prompt |
+| `/statusline` | Configure the status bar; with no arguments, it is generated automatically from the shell prompt |
 | `/keybindings` | Open the keyboard shortcut configuration file |
 | `/powerup` | Discover features through interactive lessons |
 | `/voice [hold\|tap\|off]` | Voice input toggle and mode |
@@ -317,25 +318,25 @@ Commands used in interactive mode, starting with `/`. Entries marked "Skill" are
 | `/loop [interval] [prompt]` | Skill: run a prompt in a loop; if the interval is omitted, Claude sets its own pace |
 | `/schedule [description]` | Cloud scheduled tasks (formerly routines). Alias: `/routines` |
 
-**When to use `/btw`:** You're having Claude refactor code and suddenly want to ask an unrelated question. Ask with `/btw` and it won't pollute the current conversation's context.
+**When to use `/btw`:** You're having Claude refactor code and suddenly want to ask an unrelated question. Ask with `/btw`, and it won't pollute the current conversation's context.
 
-**`/goal` is powerful:** For example, `/goal 所有测试通过`—Claude automatically runs tests, analyzes failures, fixes the code, runs tests again, looping until everything passes.
+**`/goal` is powerful:** For example, `/goal 所有测试通过`, and Claude will automatically run tests, analyze failure causes, fix the code, and run tests again, looping until everything passes.
 
 ### Content and Design (Skills)
 
 | Command | Description |
 |------|------|
-| `/artifacts` | List your artifacts, attach them to a session, open them, or copy links |
+| `/artifacts` | List your artifacts, attach them to the session, open them, or copy links |
 | `/artifact-capabilities` | Skill: runtime capabilities available to artifacts |
-| `/artifact-diagramming` | Skill: inline SVG chart specification for artifacts |
-| `/design [brief]` | Skill: produce UI mockups, landing pages, or posters on a canvas |
+| `/artifact-diagramming` | Skill: specification for inline SVG charts in artifacts |
+| `/design [brief]` | Skill: create UI mockups, landing pages, or posters on the canvas |
 | `/design-login` | Authorize design-system access for `/design-sync` |
-| `/design-sync [hint]` | Skill: publish the repo's React design system to claude.ai |
+| `/design-sync [hint]` | Skill: publish the repository's React design system to claude.ai |
 | `/slides [brief]` | Skill: generate Claude Slides presentations |
-| `/whiteboard [brief]` | Skill: generate Claude Whiteboards |
+| `/whiteboard [brief]` | Skill: generate Claude Whiteboards whiteboards |
 | `/motion [brief]` | Skill: generate Claude Motion animations |
 | `/dataviz [request]` | Skill: chart/dashboard design specification |
-| `/deep-research <question>` | Workflow: multi-source search, cross-checking, and output of a cited report |
+| `/deep-research <question>` | Workflow: multi-path search, cross-checking, and output of a report with citations |
 
 ### Other
 
@@ -343,7 +344,7 @@ Commands used in interactive mode, starting with `/`. Entries marked "Skill" are
 |------|------|
 | `/help` | Show help and available commands |
 | `/usage` | View session cost, plan usage, activity stats. Aliases: `/cost`, `/stats` |
-| `/usage-credits` | Configure/request usage quota |
+| `/usage-credits` | Configure/request usage credits |
 | `/copy [N]` | Copy the Nth most recent assistant reply to the clipboard |
 | `/add-dir <path>` | Add a working directory |
 | `/cd <path>` | Switch the session's working directory |
@@ -352,7 +353,7 @@ Commands used in interactive mode, starting with `/`. Entries marked "Skill" are
 | `/run-skill-generator` | Skill: generate project-level skills for `/run` and `/verify` |
 | `/heapdump` | Write a JavaScript heap snapshot for memory diagnostics |
 | `/release-notes` | View the changelog in an interactive version picker |
-| `/radio` | Open the Claude FM lo-fi radio |
+| `/radio` | Open the Claude FM lo-fi radio station |
 | `/stickers` | Order Claude Code stickers |
 | `/mobile` | Show the mobile app QR code. Aliases: `/ios`, `/android` |
 | `/desktop` | Continue the session in the desktop app. Alias: `/app` |
@@ -361,7 +362,7 @@ Commands used in interactive mode, starting with `/`. Entries marked "Skill" are
 | `/remote-control` | Make the session remotely controllable. Alias: `/rc` |
 | `/remote-env` | Choose the default environment for cloud Agents |
 | `/web-setup` | Connect a GitHub account to Claude Code on the web |
-| `/install-github-app` | Install the Claude GitHub App for the repo, optionally configuring GitHub Actions as well |
+| `/install-github-app` | Install the Claude GitHub App for the repository, optionally configuring GitHub Actions as well |
 | `/install-slack-app` | Install the Claude Slack App |
 | `/setup-bedrock` | Configure Amazon Bedrock |
 | `/setup-vertex` | Configure Google Cloud Agent Platform (formerly Vertex AI) |
@@ -370,7 +371,7 @@ Commands used in interactive mode, starting with `/`. Entries marked "Skill" are
 | `/debug [description]` | Skill: enable debug logging and troubleshoot issues |
 | `/doctor [prompt-audit [path]]` | Skill: diagnose and fix installation, settings, and CLAUDE.md issues. Alias: `/checkup` |
 | `/feedback [report]` | Submit product feedback |
-| `/bug [report]` | Report a bug or share a conversation; there is a confirmation page before submitting. Alias: `/share` |
+| `/bug [report]` | Report a bug or share a conversation; there is a confirmation page before submission. Alias: `/share` |
 | `/team-onboarding` | Generate a team onboarding guide |
 
 > **Removed**: `/ultraplan` (use plan mode instead), `/vim` (use `/config` → Editor mode instead), `/pr-comments` (just have Claude look at the PR comments directly).
@@ -385,8 +386,8 @@ Arguments passed when starting `claude`.
 
 | Flag | Description |
 |------|------|
-| `--continue`, `-c` | Load the most recent conversation in the current directory; skips `-p`/SDK/`/loop` sessions, only `-p --continue` includes them |
-| `--resume`, `-r` | Resume by ID, name, or `.jsonl` transcript path, or open a picker; running background sessions are attached via attach |
+| `--continue`, `-c` | Load the most recent conversation in the current directory; skips `-p`/SDK/`/loop` sessions, `-p --continue` includes them |
+| `--resume`, `-r` | Resume by ID, name, or `.jsonl` transcript path, or open a picker; running background sessions are attached |
 | `--fork-session` | Create a new session ID on resume instead of reusing the original session |
 | `--session-id` | Use the specified session ID (must be a valid UUID) |
 | `--name`, `-n` | Set the session display name |
@@ -414,22 +415,22 @@ Arguments passed when starting `claude`.
 | `--permission-mode` | Permission mode: `default` (alias `manual`), `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions` |
 | `--dangerously-skip-permissions` | Equivalent to `--permission-mode bypassPermissions` |
 | `--allow-dangerously-skip-permissions` | Add `bypassPermissions` to the Shift+Tab cycle |
-| `--allowedTools`, `--allowed-tools` | Tools that run without prompting (supports rule matching); to restrict available tools, use `--tools` instead |
-| `--disallowedTools` | Deny rules; a bare tool name removes it from context entirely |
+| `--allowedTools`, `--allowed-tools` | Tools that can run without prompting (supports rule matching); to restrict available tools, use `--tools` instead |
+| `--disallowedTools` | Deny rules; bare tool names are removed from context entirely |
 | `--tools` | Restrict available built-in tools: `"Bash,Edit,Read"`, `""` disables all, `default` uses the default set |
-| `--permission-prompt-tool` | MCP tool that handles permission prompts in non-interactive mode |
-| `--permission-prompts <host\|none>` | Who answers permission prompts in print mode; `none` means deny outright when no one can answer (v2.1.259+) |
+| `--permission-prompt-tool` | MCP tool for handling permission prompts in non-interactive mode |
+| `--permission-prompts <host\|none>` | Who answers permission prompts in print mode; `none` means deny directly when no one can answer (v2.1.259+) |
 
 ### System Prompt
 
 | Flag | Description |
 |------|------|
 | `--system-prompt` | Replace the entire system prompt |
-| `--system-prompt-file` | Replace the system prompt with file contents |
+| `--system-prompt-file` | Replace the system prompt with the contents of a file |
 | `--append-system-prompt` | Append content to the end of the default system prompt |
 | `--append-system-prompt-file` | Append file contents to the system prompt |
 | `--system-prompt-snapshot <on\|off>` | `off` rebuilds the system prompt on every request; the default `on` reuses the version recorded on the session's first request (v2.1.257+) |
-| `--exclude-dynamic-system-prompt-sections` | Move machine-related parts into the first user message (improves cache hit rate) |
+| `--exclude-dynamic-system-prompt-sections` | Move machine-specific parts into the first user message (improves cache hit rate) |
 
 ### Output Format
 
@@ -449,15 +450,15 @@ Arguments passed when starting `claude`.
 | `--mcp-config` | Load MCP servers from a JSON file or string |
 | `--strict-mcp-config` | Use only the servers specified by `--mcp-config`, ignoring all others |
 
-### Agents and Subagents
+### Agent and Subagents
 
 | Flag | Description |
 |------|------|
-| `--agent` | Specify the Agent for the session |
-| `--agents` | Dynamically define a custom subagent via JSON; when paired with `-p`, it can also be a JSON file path (v2.1.281+) |
+| `--agent` | Agent for the session |
+| `--agents` | Dynamically define a custom subagent via JSON; when paired with `-p`, can also be a JSON file path (v2.1.281+) |
 | `--append-subagent-system-prompt` | Append text to the end of every subagent's system prompt (`-p` only, v2.1.205+) |
 | `--append-subagent-system-prompt-file` | Append subagent system prompt from a file (`-p` only, v2.1.261+) |
-| `--forward-subagent-text` | Preserve foreground subagent text/thinking blocks in streamed output (requires print + stream-json) |
+| `--forward-subagent-text` | Preserve foreground subagent text/thinking blocks in streaming output (requires print + stream-json) |
 | `--teammate-mode` | Agent team display: `in-process` (default), `auto`, `tmux`, `iterm2` |
 
 ### Directories and Files
@@ -486,10 +487,10 @@ Arguments passed when starting `claude`.
 
 | Flag | Description |
 |------|------|
-| `--settings` | Point to a settings JSON file or an inline JSON string; files must not exceed 2 MiB, most list keys are merged with file settings |
+| `--settings` | Point to a settings JSON file or an inline JSON string; file must not exceed 2 MiB, most list keys are merged with file settings |
 | `--setting-sources` | Comma-separated settings sources: `user`, `project`, `local` |
 | `--plugin-dir` | Load plugins from a directory or `.zip`, repeatable; also accepts a single plugin directory (v2.1.265+) |
-| `--plugin-url` | Fetch a plugin `.zip` from a URL |
+| `--plugin-url` | Fetch plugin `.zip` from a URL |
 | `--disable-slash-commands` | Disable all skills and commands |
 
 ### Hooks and Events
@@ -516,7 +517,7 @@ Arguments passed when starting `claude`.
 |------|------|
 | `--chrome` | Enable Chrome integration |
 | `--no-chrome` | Disable Chrome integration |
-| `--ide` | Automatically connect to available IDEs on startup |
+| `--ide` | Automatically connect to available IDEs at startup |
 
 ### Self-Hosted Environments
 
@@ -531,10 +532,10 @@ Arguments passed when starting `claude`.
 
 | Flag | Description |
 |------|------|
-| `--version`, `-v` | Print the version number |
+| `--version`, `-v` | Output the version number |
 | `--betas` | Beta header for API requests (API key users only) |
 | `--max-turns` | Limit Agent turns (print mode only) |
-| `--max-budget-usd` | Stop after reaching the estimated cost cap (print mode only; estimates may be lower than the bill, so leave a margin) |
+| `--max-budget-usd` | Stop after reaching the cost estimate cap (print mode only; estimates may be lower than the bill, so leave a margin) |
 | `--no-session-persistence` | Disable session persistence (print mode only) |
 
 > Removed: `--enable-auto-mode` (use `--permission-mode auto` since v2.1.111).
@@ -542,22 +543,22 @@ Arguments passed when starting `claude`.
 ### Common Combinations
 
 ```bash
-# 用 Sonnet 模型快速问答
-claude -p "解释 TCP 三次握手" --model sonnet
+# Quick Q&A using the Sonnet model
+claude -p "Explain the TCP three-way handshake" --model sonnet
 
-# 非交互模式，输出 JSON
-claude -p "分析这段代码" --output-format json
+# Non-interactive mode, output JSON
+claude -p "Analyze this code" --output-format json
 
-# 后台启动，自动批准文件编辑
+# Start in the background, automatically approve file edits
 claude --bg --permission-mode acceptEdits
 
-# 自定义系统提示词 + 指定模型
-claude --system-prompt "你是一个 Python 专家" --model opus
+# Custom system prompt + specify model
+claude --system-prompt "You are a Python expert" --model opus
 
-# CI 中使用，跳过权限提示
-claude -p "检查代码风格" --permission-mode bypassPermissions
+# Use in CI, skip permission prompts
+claude -p "Check code style" --permission-mode bypassPermissions
 
-# 从 PR 恢复会话
+# Resume session from PR
 claude --from-pr 123
 ```
 
@@ -581,7 +582,7 @@ claude --from-pr 123
 | `Ctrl+X Ctrl+K` | Press twice within 3 seconds to stop all background subagents |
 | `Ctrl+S` | Stash / restore the prompt |
 | `Ctrl+Enter` or `Ctrl+X Ctrl+S` | Send queued messages (v2.1.275+) |
-| `Esc` | Interrupt Claude, or close the dialog; equivalent to No in a permission prompt |
+| `Esc` | Interrupt Claude, or close the dialog; equivalent to No on a permission prompt |
 | `Esc` + `Esc` | Clear the draft and save it to history; open the rewind menu when the input is empty |
 | `Shift+Tab` | Cycle through permission modes (use `Alt+M` on Windows without VT input) |
 | `Alt+P` | Switch model |
@@ -594,10 +595,10 @@ claude --from-pr 123
 
 | Shortcut | Description |
 |--------|------|
-| `Ctrl+A` | Move the cursor to the beginning of the line |
+| `Ctrl+A` | Move the cursor to the start of the line |
 | `Ctrl+E` | Move the cursor to the end of the line |
 | `Ctrl+K` | Delete to the end of the line |
-| `Ctrl+U` | Delete to the beginning of the line |
+| `Ctrl+U` | Delete to the start of the line |
 | `Ctrl+W` | Delete the previous word |
 | `Alt+D` | Delete the next word |
 | `Ctrl+Y` | Paste deleted text |
@@ -633,7 +634,7 @@ claude --from-pr 123
 | `Ctrl+E` | Toggle showing all content |
 | `[` | Write the conversation to the terminal scrollback |
 | `v` | Write the conversation to a temporary file and open it in the editor |
-| `q`, `Ctrl+C`, `Esc` | Exit the transcript view |
+| `q`, `Ctrl+C`, `Esc` | Exit the transcript viewer |
 
 ### Voice Input
 
@@ -646,24 +647,24 @@ claude --from-pr 123
 
 ## Permission Modes
 
-Claude Code has 6 permission modes. `default` has a `manual` alias, which is equivalent throughout the CLI; the config file still uses `default`.
+Claude Code has 6 permission modes. `default` has an `manual` alias, which is equivalent throughout the CLI; the config file still uses `default`.
 
 | Mode | Status bar | Scope without asking |
 |------|--------|-----------|
-| `default` (alias `manual`) | `⏸ manual mode on` | Reads within the working directory + actions that don't require approval |
+| `default` (alias `manual`) | `⏸ manual mode on` | Reads within the working directory + pre-approved actions |
 | `acceptEdits` | `⏵⏵ accept edits on` | Reads, edits, file operations within the directory |
-| `plan` | `⏸ plan mode on` | Read-only; shell commands are handed to the classifier for judgment |
+| `plan` | `⏸ plan mode on` | Read-only; shell commands are handed to the classifier |
 | `auto` | `⏵⏵ auto mode on` | All tools, with the classifier reviewing each one |
 | `dontAsk` | `⏵⏵ don't ask on` | Pre-approved tools + reads within the directory, everything else denied |
-| `bypassPermissions` | `⏵⏵ bypass permissions on` | Everything, should only be used in an isolated container/VM |
+| `bypassPermissions` | `⏵⏵ bypass permissions on` | Everything; should only be used in an isolated container/VM |
 
-**Rules for the `Shift+Tab` cycle**: starting from `auto`, the first press returns to `default`; the default chain is `default → acceptEdits → plan`; enabled optional modes are placed after `plan` (`bypassPermissions` first, `auto` after). `bypassPermissions` must be enabled at startup (`--permission-mode`, the two skip flags, or `defaultMode`), and cannot be switched into mid-session.
+**Rules for the `Shift+Tab` cycle**: the first press starting from `auto` returns to `default`; the default chain is `default → acceptEdits → plan`; enabled optional modes are placed after `plan` (`bypassPermissions` first, `auto` last). `bypassPermissions` must be enabled at startup (`--permission-mode`, the two skip flags, or `defaultMode`); you cannot switch into it mid-session.
 
-**auto mode**: since v2.1.283 it has been the starting mode for interactive terminals and VS Code, and is no longer a research preview. The classifier defaults to Sonnet 5 and can be adjusted via organization settings; classifier requests may incur costs.
+**auto mode**: since v2.1.283 it has been the starting mode for interactive terminals and VS Code, and is no longer a research preview. The classifier defaults to Sonnet 5 and can be adjusted per organization settings; classifier requests may incur costs.
 
 **When should you use which mode?**
 
-- **Everyday development**: `default` or `acceptEdits`
+- **Day-to-day development**: `default` or `acceptEdits`
 - **Letting Claude run on its own**: `auto` (the classifier reviews it, but pairing it with tests and an isolated environment is still recommended)
 - **Just want to see a plan without touching code**: `plan`
 - **CI/scripts**: `bypassPermissions` (pair with `--allowedTools` to limit scope, and only use it in a container)
@@ -683,20 +684,20 @@ You can disable specific modes in settings:
 
 ## Configuration System
 
-### Configuration Priority (Highest to Lowest)
+### Configuration Priority (highest to lowest)
 
 1. **Managed settings** (`managed-settings.json`, `managed-settings.d/*.json`, MDM/OS policies, server-managed)
 2. **Command-line `--settings`** (this session only; cannot override managed keys)
-3. **Local project settings** (`.claude/settings.local.json`, gitignore)
+3. **Local project settings** (`.claude/settings.local.json`, gitignored)
 4. **Shared project settings** (`.claude/settings.json`, committed to git)
 5. **User settings** (`~/.claude/settings.json`)
 
 A few rules that are easy to overlook:
 
-- Single-key flags like `--model`, `--effort`, and `/model` do not form a separate layer; they override according to their respective key rules; `--model` and `/model` in turn override `ANTHROPIC_MODEL`.
+- Single-key flags such as `--model`, `--effort`, and `/model` do not form a separate layer; they override according to their own key rules, and `--model` and `/model` in turn override `ANTHROPIC_MODEL`.
 - Environment variables also do not form a layer: `ANTHROPIC_MODEL` overrides `model` in files, `ANTHROPIC_DEFAULT_MODEL` takes effect only when no file sets `model`, and `CLAUDE_CODE_EFFORT_LEVEL` overrides `--effort` and `/effort`.
-- List keys (such as `permissions.allow`) are merged rather than replaced wholesale; exceptions like `fallbackModel`, `modelPicker`, and `availableModels` take their values wholesale.
-- settings is strict JSON: comments and trailing commas will cause errors. Files are watched, and most changes require no restart; the `Setting sources` line of `/status` shows the actual loaded source.
+- List keys (such as `permissions.allow`) are merged rather than replaced wholesale; exceptions such as `fallbackModel`, `modelPicker`, and `availableModels` take their values wholesale.
+- settings is strict JSON: comments and trailing commas both cause errors. Files are watched, so most changes do not require a restart; the `Setting sources` line of `/status` shows the actual loaded source.
 
 ### Configuration File Locations
 
@@ -704,10 +705,10 @@ A few rules that are easy to overlook:
 |--------|------|--------|
 | User | `~/.claude/settings.json`, `~/.claude/CLAUDE.md`, `~/.claude/rules/`, `~/.claude.json` | Self only |
 | Project (shared) | `.claude/settings.json`, `./CLAUDE.md` or `./.claude/CLAUDE.md`, `.mcp.json` | Team via git |
-| Project (local) | `.claude/settings.local.json`, `./CLAUDE.local.md` | Self only (gitignore) |
-| Managed | macOS `/Library/Application Support/ClaudeCode/managed-settings.json` (the same directory also contains `managed-settings.d/`, `managed-mcp.json`, managed `CLAUDE.md`); Linux `/etc/claude-code/`; Windows `C:\Program Files\ClaudeCode\` (does not read `ProgramData`) | All users |
+| Project (local) | `.claude/settings.local.json`, `./CLAUDE.local.md` | Self only (gitignored) |
+| Managed | macOS `/Library/Application Support/ClaudeCode/managed-settings.json` (the same directory also contains `managed-settings.d/`, `managed-mcp.json`, and managed `CLAUDE.md`); Linux `/etc/claude-code/`; Windows `C:\Program Files\ClaudeCode\` (does not read `ProgramData`) | All users |
 
-`~/.claude.json` stores accounts, MCP, and per-project state; use `CLAUDE_CONFIG_DIR` to change the configuration directory as a whole.
+`~/.claude.json` stores account, MCP, and per-project state; use `CLAUDE_CONFIG_DIR` to change the configuration directory as a whole.
 
 ### Key Configuration Items
 
@@ -741,38 +742,38 @@ A few rules that are easy to overlook:
 | Scope | Path | Description |
 |--------|------|------|
 | User | `~/.claude/CLAUDE.md`, `~/.claude/rules/*.md` | Global instructions |
-| Project (shared) | `./CLAUDE.md` or `./.claude/CLAUDE.md`, `.claude/rules/*.md` | Shared by team |
-| Project (local) | `./CLAUDE.local.md` | Personal instructions (gitignore) |
+| Project (shared) | `./CLAUDE.md` or `./.claude/CLAUDE.md`, `.claude/rules/*.md` | Shared by the team |
+| Project (local) | `./CLAUDE.local.md` | Personal instructions (gitignored) |
 | Subdirectory | `sub/CLAUDE.md`, `sub/CLAUDE.local.md` | Loaded only when a file in that directory is read |
 | Managed | `CLAUDE.md` in the system directory, or the `claudeMd` key of `managed-settings.json` | Organization policy |
 
-- At startup, `CLAUDE.md` from the current working directory **and each of its parent directories** is loaded, and the contents are concatenated rather than overridden; in the same directory, `CLAUDE.local.md` is ordered after `CLAUDE.md`.
+- At startup, the `CLAUDE.md` of the current working directory **and each of its parent directories** are loaded, and the contents are concatenated rather than overridden; in the same directory, `CLAUDE.local.md` comes after `CLAUDE.md`.
 - `@path/to/file` imports up to 4 hops; relative paths are relative to the file that references them, spaces must be escaped, and `@` inside code blocks does not take effect.
-- A single `CLAUDE.md` larger than 4 MiB is skipped entirely; it is recommended to keep each under 200 lines.
-- When there is no `CLAUDE.md`, it can fall back to `AGENTS.md`, and the read strategy is determined by Project instructions in `/config`.
-- `.claude/rules/*.md` is still valid: rules with `paths` frontmatter are loaded when matching files are read or written, and those without `paths` are loaded at startup.
+- A single `CLAUDE.md` larger than 4 MiB is skipped entirely; it is recommended to keep each one within 200 lines.
+- When there is no `CLAUDE.md`, it can fall back to `AGENTS.md`, and the Project instructions of `/config` determine the reading strategy.
+- `.claude/rules/*.md` is still valid: rules with `paths` frontmatter are loaded when matching files are read or written, while those without `paths` are loaded at startup.
 
 ---
 
 ## Memory System
 
-### CLAUDE.md (written by the user)
+### CLAUDE.md (hand-written by the user)
 
-The instruction files you write are read by Claude on every startup: all `CLAUDE.md` in the current directory and each parent directory are concatenated, and those in subdirectories are loaded on demand. This is a good place for project conventions, coding standards, and architecture notes.
+The instruction file you write, which Claude reads on every startup: all `CLAUDE.md` in the current directory and each parent directory are concatenated, and those in subdirectories are loaded on demand. Suitable for project conventions, coding standards, and architecture descriptions.
 
 ### Auto Memory (written automatically by Claude)
 
-Information Claude learns during a conversation is automatically saved to the `~/.claude/projects/<project>/memory/` directory. `<project>` is derived from the git repository, and is shared by all worktrees and subdirectories of the same repository:
+Information Claude learns during conversations is automatically saved to the `~/.claude/projects/<project>/memory/` directory. `<project>` is derived from the git repository, and all worktrees and subdirectories of the same repository share it:
 
-- `MEMORY.md` is the index file; on session startup, the first **200 lines or 25KB** (whichever comes first) is loaded
+- `MEMORY.md` is the index file; the first **200 lines or 25KB** (whichever comes first) is loaded at session startup
 - Topic files are not loaded at startup; Claude reads them on demand
 - Enabled by default for local sessions; disabled by default in self-hosted environments (non-Claude Tag)
-- Toggle with `/memory` or `autoMemoryEnabled`; per project, you can set `false` in the project settings
-- The environment variable `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` disables it, and `=0` forces it on
-- `autoMemoryDirectory` can change the storage path (an absolute path or one starting with `~/`)
+- Toggle via `/memory` or `autoMemoryEnabled`; per project, you can set `false` in the project settings
+- Environment variable `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` disables it, `=0` forces it on
+- `autoMemoryDirectory` can change the storage path (absolute path or starting with `~/`)
 - Memory files are not cleaned up by `cleanupPeriodDays`, and are not synced across machines or to cloud environments
 
-The main session's auto memory is not loaded into subagents, except for subagents created by forking.
+The main session's auto memory is not loaded into subagents, with the exception of forked subagents.
 
 ---
 
@@ -785,7 +786,7 @@ The main session's auto memory is not loaded into subagents, except for subagent
 3. Project root `.mcp.json` (`mcpServers` key, `type` supports `http`/`sse`/`ws`/`stdio`)
 4. `~/.claude.json` (local scope is under the project path, user scope is global)
 5. Session-level: `--mcp-config`, when used with `--strict-mcp-config` only loads the servers it passes in
-6. Plugin-provided `.mcp.json`, and claude.ai connectors
+6. Plugin-bundled `.mcp.json`, as well as claude.ai connectors
 
 Servers with the same name are connected only once; the entire definition is not merged. Scope priority: Local → Project → User → Plugin → connectors; managed `managedMcpServers` takes precedence over all.
 
@@ -793,21 +794,21 @@ Servers with the same name are connected only once; the entire definition is not
 
 | Setting Key | Purpose |
 |---|---|
-| `enableAllProjectMcpServers` | Auto-approve all `.mcp.json` servers |
-| `enabledMcpjsonServers` / `disabledMcpjsonServers` | Approve/deny `.mcp.json` servers by name |
+| `enableAllProjectMcpServers` | Automatically approve all `.mcp.json` servers |
+| `enabledMcpjsonServers` / `disabledMcpjsonServers` | Approve/reject `.mcp.json` servers by name |
 | `disabledMcpServers` / `enabledMcpServers` | Enable/disable state of the `/mcp` panel (written to `~/.claude.json`) |
 | `allowedMcpServers` / `deniedMcpServers` / `managedMcpServers` | Managed policies |
 
 ### MCP Permission Rules
 
 ```
-mcp__<server>__<tool>   # 单个工具，allow/deny 都用这个全名
-mcp__<server>           # 整台服务器（主要用于 deny）
+mcp__<server>__<tool>   # A single tool; both allow and deny use this full name
+mcp__<server>           # The entire server (mainly used for deny)
 ```
 
 - Servers within plugins are named `mcp__plugin_<plugin>_<server>__<tool>`, with non-`[A-Za-z0-9_-]` characters replaced by `_`.
-- allow rules should not include `ruleContent`; if included, they will not match any invocation.
-- Tools whose full name exceeds 128 characters are not sent to Claude.
+- Allow rules should not include `ruleContent`; if included, they will not match any calls.
+- Tool full names longer than 128 characters are not sent to Claude.
 
 ### MCP Prompts as Commands
 
@@ -821,16 +822,16 @@ Prompts exposed by MCP servers appear in the `/` menu (in the form `/server:prom
 
 | Command / Entry | Purpose |
 |---|---|
-| `claude mcp login <name>` | Run OAuth in the shell; `--no-browser` prints the authorization URL |
-| `claude mcp logout <name>` | Clear stored credentials |
-| `claude mcp reset-project-choices` | Reset approval records for the `.mcp.json` project |
+| `claude mcp login <name>` | Runs OAuth in the shell; `--no-browser` prints the authorization URL |
+| `claude mcp logout <name>` | Clears stored credentials |
+| `claude mcp reset-project-choices` | Resets approval records for the `.mcp.json` project |
 | `/mcp` panel | Reconnect, Disable, Clear authentication, Re-authenticate |
 
 ---
 
 ## Hooks System
 
-Hooks let you insert custom logic into lifecycle events of Claude Code. There are currently **34 events** and **5 hook types**.
+Hooks let you insert custom logic into Claude Code's lifecycle events. There are currently **34 events** and **5 hook types**.
 
 ### Event Groups
 
@@ -842,10 +843,10 @@ Hooks let you insert custom logic into lifecycle events of Claude Code. There ar
 | Subagents and Tasks | `SubagentStart`, `SubagentStop`, `TaskCreated`, `TaskCompleted`, `TeammateIdle` |
 | Turns | `Stop`, `StopFailure` |
 | Environment and Configuration | `InstructionsLoaded`, `ConfigChange`, `CwdChanged`, `DirectoryAdded`, `FileChanged`, `Notification` |
-| Worktree | `WorktreeCreate`, `WorktreeRemove` |
+| Worktrees | `WorktreeCreate`, `WorktreeRemove` |
 | Compaction | `PreCompact`, `PostCompact` |
-| Model | `PreModelSwitch`, `PostModelSwitch` |
-| MCP Interaction | `Elicitation`, `ElicitationResult` |
+| Models | `PreModelSwitch`, `PostModelSwitch` |
+| MCP Interactions | `Elicitation`, `ElicitationResult` |
 
 ### Matchers for Common Events
 
@@ -860,14 +861,14 @@ Hooks let you insert custom logic into lifecycle events of Claude Code. There ar
 
 `Stop`, `UserPromptSubmit`, `PostToolBatch`, `TaskCreated`, `TaskCompleted`, `TeammateIdle`, `WorktreeCreate`, `WorktreeRemove`, `MessageDisplay` do not support matchers; if specified, they are ignored.
 
-The matcher itself has three rules: `*`, an empty string, or omission means all; when it contains only alphanumeric characters and `_-.|,`, it matches by exact string or by a `|`/`,` list; when it contains other characters, it is treated as a non-anchored JS regex (`Edit.*` will match `NotebookEdit`).
+The matcher itself has three rules: `*`, an empty string, or omission means all; when it contains only alphanumeric characters and `_-.|,`, it matches by exact string or by a `|`/`,` list; when it contains other characters, it is treated as a JS non-anchored regular expression (`Edit.*` will match `NotebookEdit`).
 
 ### Hook Types
 
 | Type | Description |
 |------|------|
-| `command` | Runs a shell command, receives JSON on stdin, and returns results via exit code and stdout |
-| `http` | POSTs JSON to `url`, and the response body is parsed in the same JSON format |
+| `command` | Runs a shell command; receives JSON on stdin and returns results via exit code and stdout |
+| `http` | POSTs JSON to `url`; the response body is parsed using the same JSON format |
 | `mcp_tool` | Calls a tool on an MCP server; its text output is treated as the stdout of a command |
 | `prompt` | Sends a single-turn prompt to the model for judgment; the model returns a JSON decision |
 | `agent` | Spawns a subagent to verify a condition (experimental; the interface may change) |
@@ -882,9 +883,9 @@ The matcher itself has three rules: `*`, an empty string, or omission means all;
 
 `PreToolUse` can block tool calls, `Stop` / `SubagentStop` can prevent stopping, `PreCompact` can prevent compaction; `PostToolUse` only feeds stderr back to Claude; `PermissionRequest` does not look at the exit code and must return `decision` in JSON.
 
-### Configuration Locations
+### Configuration Location
 
-Configuration is written under the `hooks` key of a JSON settings file, organized into four layers by `hooks → 事件名 → matcher 组 → handler`. It can be placed in `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`, managed settings, and plugin `hooks/hooks.json`, and can also be written in the frontmatter of a skill or subagent. `disableAllHooks` disables it globally, and `allowManagedHooksOnly` allows only managed hooks.
+Configuration is written under the `hooks` key of a JSON settings file, organized in four layers by `hooks → 事件名 → matcher 组 → handler`. It can be placed in `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`, managed settings, plugin `hooks/hooks.json`, or in the frontmatter of a skill or subagent. `disableAllHooks` disables it globally, and `allowManagedHooksOnly` allows only managed hooks.
 
 ---
 
@@ -909,14 +910,14 @@ Defined in `.claude/agents/<name>.md` (project) or `~/.claude/agents/` (user). W
 ```yaml
 ---
 name: code-reviewer
-description: 代码审查 Agent，在提交前检查 diff
+description: Code review Agent that checks the diff before committing
 tools: Read, Grep, Glob
 model: sonnet
 effort: high
 permissionMode: plan
 ---
 
-你是一个代码审查专家。检查代码质量问题并给出改进建议。
+You are a code review expert. Check for code quality issues and provide improvement suggestions.
 ```
 
 Common frontmatter fields:
@@ -925,7 +926,7 @@ Common frontmatter fields:
 |------|------|
 | `name` / `description` | Required; `name` does not include `:`, Claude relies on `description` to decide when to delegate |
 | `tools` | Allowed tools, comma-separated or a YAML list; if omitted, inherits all |
-| `disallowedTools` | Remove from the inherited list |
+| `disallowedTools` | Removes from the inherited list |
 | `model` | `sonnet`, `opus`, `haiku`, `fable`, a full ID, or `inherit` |
 | `permissionMode` | `default`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`, `plan` |
 | `maxTurns` / `effort` | Maximum number of turns / reasoning effort |
@@ -935,24 +936,24 @@ Common frontmatter fields:
 ### Permission Rules
 
 ```
-Agent(Explore)              # 匹配 Explore 子代理
-Agent(my-custom-agent)      # 匹配自定义子代理
-Agent                       # 允许任意子代理
+Agent(Explore)              # Match the Explore subagent
+Agent(my-custom-agent)      # Match a custom subagent
+Agent                       # Allow any subagent
 ```
 
 `Task(...)` is an old alias for `Agent(...)` and still works. Note that subagent frontmatter uses `tools`, not `allowed-tools` as in skills.
 
-### Parallel Modes
+### Parallel Patterns
 
 | Method | Description |
 |------|------|
-| `/batch` | Split the task into 5-30 units, running one subagent per worktree in parallel |
+| `/batch` | Split the task into 5-30 units, one subagent per worktree running in parallel |
 | `/subtask` | Spawn a background subagent that inherits the full conversation; results return to the current session |
 | `/fork` | Copy the current conversation into an independent background session |
 | `/background` | Detach the entire session as a background Agent |
 | `claude agents` | Agent view, monitor parallel sessions |
 
-By default, more than 20 subagents can run simultaneously; adjust the limit with `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`.
+By default, 20 or more subagents can run simultaneously; adjust the limit with `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`.
 
 ---
 
@@ -970,8 +971,8 @@ By default, more than 20 subagents can run simultaneously; adjust the limit with
 | `CLAUDE_CONFIG_DIR` | Change the config directory (default `~/.claude`) |
 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | `1` disables auto memory, `0` forces it on |
 | `CLAUDE_CODE_PROJECT_DIR_NAME` | Specify the directory name under `projects/` |
-| `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` | Also load CLAUDE.md from the `--add-dir` directory when `1` |
-| `DISABLE_AUTO_COMPACT` | `1` disables auto-compaction, `/compact` is still available |
+| `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` | When `1`, also load CLAUDE.md from the `--add-dir` directory |
+| `DISABLE_AUTO_COMPACT` | `1` disables auto-compaction, `/compact` still available |
 | `CLAUDE_CODE_EFFORT_LEVEL` | Overrides `--effort`, `/effort`, and settings |
 | `MAX_THINKING_TOKENS` | Fixed thinking budget; `0` disables it on the Anthropic API (some newer models cannot be disabled) |
 | `CLAUDE_CODE_DISABLE_THINKING` | `1` requests omit the `thinking` parameter |
@@ -983,15 +984,15 @@ By default, more than 20 subagents can run simultaneously; adjust the limit with
 | `BASH_DEFAULT_TIMEOUT_MS` / `BASH_MAX_TIMEOUT_MS` | Bash default/max timeout (120000 / 600000) |
 | `CLAUDE_CODE_SHELL` / `CLAUDE_CODE_SHELL_PREFIX` | Shell / command wrapper prefix used by the Bash tool |
 | `CLAUDE_CODE_SKIP_PROMPT_HISTORY` | Do not write the conversation to the transcript |
-| `DISABLE_AUTOUPDATER` | `1` disables automatic background updates, `claude update` is still available |
+| `DISABLE_AUTOUPDATER` | `1` disables automatic background updates, `claude update` still available |
 | `DISABLE_UPDATES` | `1` disables all updates (including manual) |
-| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | When non-empty, stops auto-updates, telemetry, error reporting, etc. |
+| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | If non-empty, stops auto-updates, telemetry, error reporting, etc. |
 | `CLAUDE_CODE_ENABLE_TELEMETRY` | `1` enables OpenTelemetry collection |
-| `DISABLE_TELEMETRY` | When non-empty, disables telemetry |
+| `DISABLE_TELEMETRY` | If non-empty, disables telemetry |
 | `DEBUG` | `1` is equivalent to `--debug`, logs are written to `~/.claude/debug/` |
 | `CLAUDE_CODE_DEBUG_LOGS_DIR` | Change the debug log file path |
 | `CLAUDE_CODE_DEBUG_LOG_LEVEL` | `verbose`, `debug`, `info`, `warn`, `error` |
-| `CLAUDE_CODE_AUTO_CONNECT_IDE` | `false` do not auto-connect to the IDE |
+| `CLAUDE_CODE_AUTO_CONNECT_IDE` | `false` does not auto-connect to the IDE |
 | `CLAUDE_CODE_SYNTAX_HIGHLIGHT` | `false` disables diff syntax highlighting |
 
 ---
@@ -1000,11 +1001,11 @@ By default, more than 20 subagents can run simultaneously; adjust the limit with
 
 ### Vim Mode
 
-Enable via `/config` → Editor mode → `vim`; the `/vim` command itself was removed in v2.1.92. Supports NORMAL mode navigation (`h/j/k/l`, `w/e/b`, `0/$`, `gg/G`), editing (`dd`, `cc`, `x`, `dw`, `yy`, `p`, `u`, `.`), text objects (`iw/aw`, `i"/a"`), and visual mode (`v`/`V`). There is no block selection (`Ctrl+V` still pastes an image); use `vimInsertModeRemaps` when you need two-character mappings.
+Enable via `/config` → Editor mode → `vim`; the `/vim` command itself was removed in v2.1.92. Supports NORMAL mode navigation (`h/j/k/l`, `w/e/b`, `0/$`, `gg/G`), editing (`dd`, `cc`, `x`, `dw`, `yy`, `p`, `u`, `.`), text objects (`iw/aw`, `i"/a"`), and visual mode (`v`/`V`). There is no block selection (`Ctrl+V` still pastes an image); use `vimInsertModeRemaps` when you need a two-character mapping.
 
 ### Shell Mode
 
-Enter the prefix `!` to execute shell commands directly, bypassing Claude. Commands and output are added to the conversation context. Supports `Ctrl+B` to move to the background, and `Tab` to autocomplete history commands.
+The input prefix `!` executes shell commands directly, bypassing Claude. Commands and output are added to the conversation context. Supports `Ctrl+B` to move to the background, and `Tab` to autocomplete from command history.
 
 ```
 !git status
@@ -1014,11 +1015,11 @@ Enter the prefix `!` to execute shell commands directly, bypassing Claude. Comma
 
 ### Background Tasks
 
-Claude can run bash commands asynchronously in the background. `Ctrl+B` moves a running command to the background; `CLAUDE_AUTO_BACKGROUND_TASKS=1` lets long tasks automatically move to the background, while `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` disables background tasks entirely. They are automatically cleaned up on exit, and are terminated if output is too large.
+Claude can run bash commands asynchronously in the background. `Ctrl+B` moves a running command to the background; `CLAUDE_AUTO_BACKGROUND_TASKS=1` lets long tasks automatically move to the background, while `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` disables background tasks entirely. They are automatically cleaned up on exit, and are terminated when output is too large.
 
 ### Full-Screen Rendering
 
-`/tui fullscreen` switches to the flicker-free alt-screen renderer, supporting mouse scrolling, the `Ctrl+R` history dialog, and `/focus` focus view; `/tui classic` switches back to the classic renderer. In full-screen mode, shortcuts such as `?`, `{`/`}`, `[`, and `v` in the transcript viewer are only fully available.
+`/tui fullscreen` switches to a flicker-free alt-screen renderer, supporting mouse scrolling, the `Ctrl+R` history dialog, and `/focus` focus view; `/tui classic` switches back to the classic renderer. Only in full-screen mode are the transcript viewer's shortcuts such as `?`, `{`/`}`, `[`, and `v` fully available.
 
 ### Voice Input
 
@@ -1026,7 +1027,7 @@ Claude can run bash commands asynchronously in the background. `Ctrl+B` moves a 
 
 ---
 
-> **References:**
+> **References**:
 > - [Claude Code CLI Reference](https://code.claude.com/docs/en/cli-reference)
 > - [Claude Code Commands](https://code.claude.com/docs/en/commands)
 > - [Claude Code Interactive Mode](https://code.claude.com/docs/en/interactive-mode)

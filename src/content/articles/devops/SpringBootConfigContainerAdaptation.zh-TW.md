@@ -3,16 +3,17 @@ translationOf: /DevOps/SpringBootConfigContainerAdaptation/
 locale: zh-TW
 sourceHash: 2b4bf82690b8cad596093aea86a09841d3f684569363f6c48fa81579d830ea6c
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
-title: SpringBoot 配置載入機制與容器化適配
-description: 深入解析 SpringBoot 配置載入優先級，以及如何在 Docker 容器化環境中適配配置管理。
+codeMode: all
+title: SpringBoot 設定載入機制與容器化適配
+description: 深入解析 SpringBoot 設定載入優先級，以及如何在 Docker 容器化環境中適配設定管理。
 ---
 ## 一、SpringBoot 設定載入機制
 
 ### 1.1 設定檔載入順序
 
-SpringBoot 有一套明確的設定檔載入順序，從優先級高到低依次為：
+SpringBoot 有一套明確的設定檔載入順序，從優先級高到低依序為：
 
 1. **命令列參數** - 透過 `--` 傳遞的參數（如 `--server.port=9090`）
 2. **Java 系統屬性** - 透過 `-D` 設定的屬性（如 `-Dserver.port=9090`）
@@ -29,8 +30,8 @@ SpringBoot 有一套明確的設定檔載入順序，從優先級高到低依次
 
 SpringBoot 支援多種設定檔格式（優先級從高到低）：
 
-- **Properties 檔**：`application.properties`
-- **YAML 檔**：`application.yml`
+- **Properties 檔案**：`application.properties`
+- **YAML 檔案**：`application.yml`
 
 ### 1.3 設定屬性綁定
 
@@ -47,7 +48,7 @@ SpringBoot 透過以下方式實現設定屬性綁定：
 在容器化環境中，環境變數是配置管理的主要方式：
 
 ```yaml
-# Docker Compose 中使用环境变量
+# 在 Docker Compose 中使用環境變數
 services:
   app:
     image: my-springboot-app:latest
@@ -73,9 +74,9 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD:}
 ```
 
-#### **配置檔案掛載**
+#### **配置檔掛載**
 ```dockerfile
-# 通过挂载卷方式加载配置
+# 透過掛載卷方式載入設定
 docker run -v /host/config:/app/config my-springboot-app
 ```
 
@@ -85,26 +86,26 @@ docker run -v /host/config:/app/config my-springboot-app
 
 - **敏感資訊加密**：使用 Jasypt 等工具加密敏感配置
 - **金鑰管理**：使用 Kubernetes Secrets 或 HashiCorp Vault
-- **存取控制**：限制配置檔案的存取權限
+- **存取控制**：限制配置檔的存取權限
 
 ## 三、容器化配置最佳實踐
 
 ### 3.1 設定檔分離
 
-建議將設定檔按環境分離：
+建議將設定檔依環境分離：
 
 ```
 config/
-├── application.yml                 # 公共配置
-├── application-dev.yml             # 开发环境
-├── application-test.yml            # 测试环境
-├── application-prod.yml            # 生产环境
-└── application-docker.yml          # 容器化环境
+├── application.yml                 # 公共設定
+├── application-dev.yml             # 開發環境
+├── application-test.yml            # 測試環境
+├── application-prod.yml            # 生產環境
+└── application-docker.yml          # 容器化環境
 ```
 
-### 3.2 配置驗證
+### 3.2 設定驗證
 
-使用 `@Validated` 註解驗證配置屬性：
+使用 `@Validated` 註解驗證設定屬性：
 
 ```java
 @Component
@@ -122,13 +123,13 @@ public class AppConfig {
 }
 ```
 
-### 3.3 配置熱更新
+### 3.3 設定熱更新
 
-在容器化環境中實現配置熱更新：
+在容器化環境中實現設定熱更新：
 
-- **Spring Cloud Config**：集中化配置管理
-- **Spring Cloud Bus**：配置變更通知
-- **Kubernetes ConfigMap**：動態配置掛載
+- **Spring Cloud Config**：集中化設定管理
+- **Spring Cloud Bus**：設定變更通知
+- **Kubernetes ConfigMap**：動態設定掛載
 
 ## 四、監控與除錯
 
@@ -149,10 +150,10 @@ management:
 在容器化環境中除錯設定問題：
 
 ```bash
-# 查看当前环境配置
+# 檢視目前環境配置
 curl http://localhost:8080/actuator/env
 
-# 刷新配置（需要 spring-boot-starter-actuator）
+# 重新整理配置（需要 spring-boot-starter-actuator）
 curl -X POST http://localhost:8080/actuator/refresh
 ```
 

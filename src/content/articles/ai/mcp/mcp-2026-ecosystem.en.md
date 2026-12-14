@@ -3,23 +3,24 @@ translationOf: /ai/mcp/mcp-2026-ecosystem/
 locale: en
 sourceHash: 81d25996086fb2a11869ac69dcb3698b6399bf8848874f137bd8ac4081ba0b95
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: MCP 2026 Ecosystem Overview
 description: >-
   Based on first-hand research of official specifications and GitHub
-  repositories, this article reviews the evolution of the MCP ecosystem from its
+  repositories, this article reviews the ecosystem evolution of MCP from its
   first version in 2024 to 2026: specification version changes, three major SDK
   versions, the official registry, interactive UI extensions, and governance
   structure.
 ---
 If you learned about MCP in 2024, it was a tool-calling protocol based on JSON-RPC 2.0—"the USB-C port for AI."
 
-But by June 2026, MCP has changed so much that it needs to be re-understood. The specification has gone through 8 iterations, all three major SDKs have shipped major versions at the same time, there is now an official server registry, and it can even render interactive UI directly in a chat window.
+But by June 2026, MCP has changed so much that it needs to be re-understood. The specification has gone through 8 iterations, all three major SDKs have released major versions simultaneously, there is now an official server registry, and it can even render interactive UI directly in a chat window.
 
-This article is based on first-hand data from the official MCP specification site and the GitHub repository, and explains clearly what MCP has become by 2026.
+This article is based on first-hand data from the official MCP specification site and GitHub repository, and explains clearly what MCP has become by 2026.
 
-> The earlier [What is MCP?](/ai/mcp/introduceMCP/) introduced the protocol basics; this article is the 2026 "update patch."
+> The previous [What is MCP?](/ai/mcp/introduceMCP/) introduced the protocol basics; this article is the "update patch" for 2026.
 
 ---
 
@@ -31,7 +32,7 @@ The MCP specification uses dates as version numbers (YYYY-MM-DD), and there are 
 |------|---------|------|
 | 2024-10-07 | 2024-11-06 | First public version, basic JSON-RPC + stdio |
 | 2024-11-05 | 2025-01-17 | Protocol refinements |
-| 2024-11-05-final | 2025-03-26 | Backward-compatible patch rollup |
+| 2024-11-05-final | 2025-03-26 | Summary of backward-compatible patches |
 | 2025-03-26 | 2025-03-26 | **Introduced Streamable HTTP** |
 | 2025-06-18 | 2025-06-18 | Features such as structured output |
 | **2025-11-25** | **2025-11-25** | **Current latest stable version**, OAuth enhancements, Tasks, governance structure |
@@ -41,9 +42,9 @@ The MCP specification uses dates as version numbers (YYYY-MM-DD), and there are 
 
 A few key milestones:
 
-**2025-03-26: Streamable HTTP arrives.** Before this, remote transport used HTTP+SSE; on 2025-03-26 it was replaced by Streamable HTTP—a single HTTP endpoint supporting POST and GET, where the server can optionally respond with SSE streaming, and which also supports session management and reconnection after disconnection. The old HTTP+SSE was officially deprecated in 2025-11-25.
+**2025-03-26: Streamable HTTP arrives.** Before this, the remote transport used HTTP+SSE; on 2025-03-26 it was replaced by Streamable HTTP—a single HTTP endpoint supports POST and GET, the server can optionally respond with SSE streaming, and it also supports session management and reconnection after disconnection. The old HTTP+SSE was officially deprecated in 2025-11-25.
 
-**2025-11-25: Governance structure established.** This version is not just a technical update; it marks MCP's transformation from "an Anthropic project" into a "community-driven open standard." It formally established the governance structure (SEP-932), the working group and interest group mechanism (SEP-1302), and the SDK tiering system (SEP-1730). The specific governance details are covered separately later.
+**2025-11-25: Governance structure established.** This version is not just a technical update; it marks MCP's transformation from "Anthropic's project" into a "community-driven open standard." It formally established the governance structure (SEP-932), the working group and interest group mechanism (SEP-1302), and the SDK tiering system (SEP-1730). The specific governance details are covered separately later.
 
 > Source: [2025-11-25 Changelog](https://modelcontextprotocol.io/specification/2025-11-25/changelog)
 
@@ -55,22 +56,22 @@ A few key milestones:
 
 ### Statelessness (SEP-2575)
 
-The most explosive change. In the current version, the client and server must first go through an `initialize`/`notifications/initialized` handshake to establish a session, and all subsequent requests depend on this session state. The new version eliminates this handshake.
+The most explosive change. In the current version, the client and server must first go through an `initialize`/`notifications/initialized` handshake to establish a session, and all subsequent requests depend on that session state. The new version eliminates this handshake.
 
 Before:
 
 ```
-Client → Server: InitializeRequest（带能力声明）
-Server → Client: InitializeResponse（带服务器能力）
+Client → Server: InitializeRequest (with capability declaration)
+Server → Client: InitializeResponse (with server capabilities)
 Client → Server: InitializedNotification
-// 之后所有请求依赖会话
+// All subsequent requests depend on the session
 ```
 
 After:
 
 ```
-// 每个请求自带完整上下文，随发随走
-Client → Server: 任意请求
+// Each request carries its own complete context and is sent on the fly
+Client → Server: any request
   _meta:
     io.modelcontextprotocol/protocolVersion: "2026-07-28"
     io.modelcontextprotocol/clientInfo: {name: "...", version: "..."}
@@ -85,11 +86,11 @@ Honestly, the impact of this change is much bigger than it looks. Statelessness 
 
 ### Removal of Protocol-Level Sessions (SEP-2567)
 
-As a companion to statelessness, the `Mcp-Session-Id` HTTP header is removed entirely. List endpoints such as `tools/list`, `resources/list`, and `prompts/list` no longer vary by connection. If a server needs state across calls, it has to figure out its own approach—for example, passing a state handle as an ordinary tool parameter.
+As a companion to statelessness, the `Mcp-Session-Id` HTTP header is removed entirely. List endpoints such as `tools/list`, `resources/list`, and `prompts/list` no longer vary by connection. If a server needs state across calls, it has to figure that out itself—for example, by passing a state handle as an ordinary tool parameter.
 
 > Source: [Draft Changelog - SEP-2567](https://modelcontextprotocol.io/specification/draft/changelog)
 
-### MRTR Multi Round-Trip Request Pattern (SEP-2322)
+### MRTR Multi Round-Trip Requests Pattern (SEP-2322)
 
 Previously, when a server wanted extra information from the client (for example, asking the user to choose a directory or confirm an operation), it used server-initiated requests such as `roots/list` and `sampling/createMessage`. The new version replaces this mechanism with the MRTR (Multi Round-Trip Requests) pattern.
 
@@ -101,10 +102,10 @@ The idea behind MRTR is: the server returns `inputRequests` in its response (wha
 
 The new version deprecates a batch of features:
 
-| Deprecated Feature | Why It Was Deprecated | Replacement |
+| Deprecated Feature | Why It's Deprecated | Replacement |
 |---------|-----------|---------|
-| **Roots** | Low usage, added protocol complexity | Pass via tool parameters, resource URIs, or server configuration |
-| **Sampling** | The pattern of the server calling back into the client's LLM was too convoluted | Integrate directly with LLM provider APIs |
+| **Roots** | Low usage, adds protocol complexity | Pass via tool parameters, resource URIs, or server configuration |
+| **Sampling** | The pattern of the server calling back into the client's LLM is too convoluted | Integrate LLM vendor APIs directly |
 | **Logging** | Overlaps with the OpenTelemetry ecosystem | stderr (stdio) or OpenTelemetry |
 | **HTTP+SSE transport** | Replaced by Streamable HTTP | Migrate to Streamable HTTP |
 
@@ -112,13 +113,13 @@ MCP now has formal feature lifecycle management: Active → Deprecated → Remov
 
 > Source: [Draft Changelog - SEP-2577](https://modelcontextprotocol.io/specification/draft/changelog)
 
-### Other Notable Changes
+### Other Changes Worth Noting
 
-- **Tasks moved to an extension** (SEP-2663): Removed from the core protocol and turned into the `io.modelcontextprotocol/tasks` extension. If you've never used Tasks, this doesn't affect you
-- **Cache support** (SEP-2549): Results of list and read operations now include `ttlMs` (freshness hint) and `cacheScope` (`public`/`private`) fields. Clients can cache results to reduce unnecessary requests
+- **Tasks moved to an extension** (SEP-2663): Removed from the core protocol and turned into the `io.modelcontextprotocol/tasks` extension. If you've never used Tasks, this doesn't concern you
+- **Cache support** (SEP-2549): Results of list and read operations gain new `ttlMs` (freshness hint) and `cacheScope` (`public`/`private`) fields. Clients can cache results to reduce unnecessary requests
 - **HTTP standardization** (SEP-2243): Streamable HTTP POST requests must carry the standard `Mcp-Method` and `Mcp-Name` headers, and custom headers can be passed from tool parameters via `x-mcp-header`
 - **OpenTelemetry integration** (SEP-414): `_meta` defines propagation conventions for `traceparent`, `tracestate`, and `baggage`. Teams with observability requirements can now integrate
-- **Extension fields**: `ClientCapabilities` and `ServerCapabilities` gain a new `extensions` field, leaving room for future optional extensions beyond the core protocol
+- **Extension fields**: `ClientCapabilities` and `ServerCapabilities` gain a new `extensions` field, leaving room for future optional extensions outside the core protocol
 
 > Source: [Draft Changelog](https://modelcontextprotocol.io/specification/draft/changelog)
 
@@ -133,25 +134,25 @@ MCP now has formal feature lifecycle management: Active → Deprecated → Remov
 | Item | Information |
 |------|------|
 | Current stable version | v1.27.2 (2026-05-29) |
-| v2 status | v2.0.0-alpha.2, expected to be stable in Q3 2026 |
+| v2 status | v2.0.0-alpha.2, stable expected in Q3 2026 |
 | Stars | 12.7k |
 | Runtimes | Node.js, Bun, Deno |
 
-The TypeScript SDK is a monorepo, split into several independent packages:
+The TypeScript SDK is structured as a monorepo, split into several independent packages:
 
-- `@modelcontextprotocol/server` — Build MCP servers
-- `@modelcontextprotocol/client` — Build MCP clients
+- `@modelcontextprotocol/server` — build MCP servers
+- `@modelcontextprotocol/client` — build MCP clients
 - `@modelcontextprotocol/node` — Node.js Streamable HTTP transport
 - `@modelcontextprotocol/express` — Express integration
 - `@modelcontextprotocol/hono` — Hono integration
 
-One highlight of v2 is the introduction of **Standard Schema** support: tool and prompt schemas can use Zod v4, Valibot, or ArkType, no longer tied to Zod.
+One highlight of v2 is the introduction of **Standard Schema** support: schemas for tools and prompts can use Zod v4, Valibot, or ArkType, no longer tied to Zod.
 
 > Source: [github.com/modelcontextprotocol/typescript-sdk](https://github.com/modelcontextprotocol/typescript-sdk)
 
 ### Java SDK
 
-This is the most relevant one for us Java backend developers.
+This one is most relevant to us Java backend developers.
 
 | Item | Information |
 |------|------|
@@ -160,7 +161,7 @@ This is the most relevant one for us Java backend developers.
 | Java version | Java 17+ |
 | License | MIT |
 
-v2.0.0 is the first major version since 1.x, with deep Spring AI integration. The modules are split as follows:
+v2.0.0 is the first major version since 1.x, with deep integration with Spring AI. The modules are split as follows:
 
 | Module | Purpose |
 |------|------|
@@ -174,7 +175,7 @@ v2.0.0 is the first major version since 1.x, with deep Spring AI integration. Th
 
 Several design decisions are worth noting:
 
-- **Reactive programming model**: Reactive Streams based on Project Reactor, with a synchronous facade also provided. A natural fit with Spring WebFlux
+- **Reactive programming model**: Based on Project Reactor's Reactive Streams, while also providing a synchronous facade. A natural fit with Spring WebFlux
 - **JSON serialization abstraction**: Jackson is abstracted through the `io.modelcontextprotocol.json` package, without locking in a specific implementation
 - **Observability**: SLF4J logging + Reactor Context propagation, compatible with Micrometer and OpenTelemetry
 
@@ -206,18 +207,18 @@ To get started quickly, create a project via Spring Initializr, add the `spring-
 | v2 pre-release | v2.0.0a1 (2026-06-11), stable target 2026-07-27 |
 | Stars | 23.3k (highest among the three SDKs) |
 
-The Python SDK's high-level interface is called `FastMCP`, supporting Resources, Tools, Prompts, and Elicitation (form mode and URL mode). For authentication, it implements OAuth 2.1 Resource Server (RFC 9728).
+The Python SDK's high-level interface is called `FastMCP`, supporting Resources, Tools, Prompts, and Elicitation (form mode and URL mode); for authentication it implements OAuth 2.1 Resource Server (RFC 9728).
 
-For transport, **Streamable HTTP** is now the recommended choice for production deployments, and SSE can basically be retired.
+On the transport side, **Streamable HTTP** is now the recommended choice for production deployments, and SSE can basically be retired.
 
 ```python
-# 安装
+# Install
 uv add "mcp[cli]"
 
-# 开发调试
+# Development and debugging
 uv run mcp dev server.py
 
-# 注册到 Claude Desktop
+# Register to Claude Desktop
 uv run mcp install server.py
 ```
 
@@ -225,7 +226,7 @@ uv run mcp install server.py
 
 ### And 7 More Official SDKs
 
-In addition to the three above, the official team also maintains SDKs for **C#, Go, Kotlin, PHP, Ruby, Rust, and Swift**. That's 10 languages in total, quite broad coverage.
+In addition to the three above, the official project also maintains SDKs for **C#, Go, Kotlin, PHP, Ruby, Rust, and Swift**. That makes 10 languages in total, with quite broad coverage.
 
 > Source: [modelcontextprotocol.io/introduction](https://modelcontextprotocol.io/introduction)
 
@@ -245,16 +246,16 @@ MCP Registry is the official registry for MCP servers, similar to what npm is fo
 
 ### How do you publish your own MCP server?
 
-The Registry provides the `mcp-publisher` CLI tool, which supports four authentication methods:
+The Registry provides a `mcp-publisher` CLI tool that supports four authentication methods:
 
-| Authentication method | Description | Who it suits |
+| Authentication method | Description | Who it's for |
 |---------|------|--------|
 | GitHub OAuth | Log in with a GitHub account to publish | Individual developers |
 | GitHub OIDC | Publish from GitHub Actions | CI/CD automation |
 | DNS verification | Prove domain ownership through DNS records | Organizations/enterprises |
 | HTTP verification | Prove domain ownership through HTTP requests | Organizations/enterprises |
 
-One pitfall to note: the Registry enforces **namespace ownership verification**. For example, if you want to publish a server for `io.github.zhangsan/...`, you must log in with the `zhangsan` GitHub account, or run it in that account's Actions. Don't think about publishing under someone else's name.
+One pitfall to note: the Registry enforces **namespace ownership verification**. For example, if you want to publish a server for `io.github.zhangsan/...`, you must log in with the GitHub account `zhangsan`, or run it in their Actions. Don't think about publishing under someone else's name.
 
 > Source: [github.com/modelcontextprotocol/registry](https://github.com/modelcontextprotocol/registry)
 
@@ -266,22 +267,22 @@ This extension is quite interesting. MCP Apps allows servers to return **interac
 
 ### How does it work?
 
-When the LLM calls a tool that supports MCP Apps:
+When an LLM calls a tool that supports MCP Apps:
 
-1. The tool description includes a `_meta.ui.resourceUri` field that points to a `ui://` resource
+1. The tool description includes a `_meta.ui.resourceUri` field pointing to a `ui://` resource
 2. The Host fetches this resource (HTML + JS + CSS) from the server
 3. It renders in the chat using a sandboxed `<iframe>`
-4. The App and the Host communicate bidirectionally via a postMessage JSON-RPC protocol
+4. The App and Host communicate bidirectionally via a postMessage JSON-RPC protocol
 
 The App can call MCP tools, send messages, and update context, but it runs in a sandbox—it cannot access the parent page's DOM, cookies, or localStorage, nor can it navigate the parent page. No need to worry about security here.
 
 ### What scenarios is it useful for?
 
-- **Data visualization**: interactive maps and charts with click-to-drill-down
-- **Complex configuration**: form-based deployment options with validation and defaults
+- **Data visualization**: Interactive maps and charts with click-to-drill-down
+- **Complex configuration**: Form-based deployment options with validation and defaults
 - **Rich media previews**: PDF viewers, 3D models
-- **Real-time monitoring**: dashboards that update continuously
-- **Multi-step workflows**: approvals, code reviews
+- **Real-time monitoring**: Continuously updating dashboards
+- **Multi-step workflows**: Approvals, code reviews
 
 ### Which clients support it?
 
@@ -295,7 +296,7 @@ On the framework side, official example templates are provided for React, Vue, S
 
 ## Governance: MCP Is No Longer Anthropic's "Private Project"
 
-MCP is now hosted by the **Linux Foundation**, with the legal entity being "Model Context Protocol, a Series of LF Projects, LLC". The code uses the Apache License 2.0, and the documentation uses Creative Commons BY 4.0.
+MCP is now hosted by the **Linux Foundation**, with the legal entity "Model Context Protocol, a Series of LF Projects, LLC". The code uses the Apache License 2.0, and the documentation uses Creative Commons BY 4.0.
 
 ### Who's in charge?
 
@@ -303,16 +304,16 @@ MCP is now hosted by the **Linux Foundation**, with the legal entity being "Mode
 |------|--------|
 | Lead Maintainers (BDFL) | Final decision-makers; currently David Soria Parra and Den Delimarsky |
 | Core Maintainers | Set direction; 7 people |
-| Maintainers | Manage working groups, SDKs, and components |
-| Contributors | File Issues, submit PRs, and participate in discussions |
+| Maintainers | Manage the various working groups, SDKs, and components |
+| Contributors | File issues, submit PRs, and participate in discussions |
 
-There's a good principle: **governance membership is based on individual merit, not company affiliation**. No seats are reserved for any company.
+There's a good principle here: **governance membership is based on individual ability, not on the company you work for**. No seats are reserved for any company.
 
 MCP co-inventor Justin Spahr-Summers has transitioned to Emeritus status.
 
-### SEP Process
+### The SEP Process
 
-Want to propose a change to the MCP specification? Go through the SEP (Specification Enhancement Proposal) process. There are currently **42 SEPs** in total, covering both technical ones (JSON Schema, OAuth, HTTP standardization) and governance ones (contributor ladder, working group charters). New features must go through a SEP to enter the specification, and the final SEP must pass conformance tests (SEP-2484).
+Want to propose a change to the MCP specification? Go through the SEP (Specification Enhancement Proposal) process. There are currently **42 SEPs** in total, covering both technical ones (JSON Schema, OAuth, HTTP standardization) and governance ones (contributor ladder, working group charters). New features must go through a SEP to enter the specification, and final SEPs must pass conformance tests (SEP-2484).
 
 > Source: [modelcontextprotocol.io/community/governance](https://modelcontextprotocol.io/community/governance)
 
@@ -320,15 +321,15 @@ Want to propose a change to the MCP specification? Go through the SEP (Specifica
 
 ## Final Thoughts
 
-In less than two years, MCP has grown from a protocol into a complete ecosystem. A few trends are worth noting:
+It took MCP less than two years to grow from a protocol into a complete ecosystem. A few trends are worth noting:
 
-**The protocol is subtracting, while the ecosystem is adding.** The direction of the Draft version is clear — statelessness, removal of the handshake, deprecation of low-frequency features — making the protocol itself simpler. At the same time, the ecosystem is expanding rapidly: MCP Apps provides interactive UI capabilities, MCP Registry unifies server discovery, and 42 SEPs are steadily moving forward.
+**The protocol is subtracting, while the ecosystem is adding.** The direction of the draft version is clear: stateless, removal of the handshake, deprecation of low-frequency features, making the protocol itself simpler. At the same time, the ecosystem is expanding rapidly: MCP Apps provides interactive UI capabilities, MCP Registry unifies server discovery, and 42 SEPs are steadily moving forward.
 
-**Governance has run ahead of technology.** Many open source projects build the technology first and fill in governance later; MCP is the reverse — Linux Foundation hosting, clear role definitions, the SEP process, and feature lifecycle management. These "non-technical" things have instead laid the foundation for MCP's long-term vitality.
+**Governance has run ahead of technology.** Many open-source projects build the technology first and then add governance; MCP is the reverse: Linux Foundation hosting, clear role definitions, the SEP process, and feature lifecycle management. These "non-technical" things have instead laid the foundation for MCP's long-term vitality.
 
-**A window of opportunity for Java developers.** The Java SDK v2.0.0 has just been released, Spring AI integration is already in place, and the conformance test server side passes 100%. Now is a good time to enter and build MCP servers.
+**A window of opportunity for Java developers.** The Java SDK v2.0.0 has just been released, Spring AI integration is already in place, and the server side passes conformance tests 100%. Now is a good time to enter and build MCP servers.
 
-The official release on 2026-07-28, the stabilization of the three major SDKs v2, and the expansion of the MCP Apps ecosystem — there is more to come.
+With the official release on 2026-07-28, the three major SDKs v2 stabilizing, and the MCP Apps ecosystem expanding, there is more to come.
 
 ---
 

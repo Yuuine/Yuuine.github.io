@@ -3,8 +3,9 @@ translationOf: /ai/mcp/mcp-2026-ecosystem/
 locale: zh-TW
 sourceHash: 81d25996086fb2a11869ac69dcb3698b6399bf8848874f137bd8ac4081ba0b95
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: MCP 2026 生態全景
 description: >-
   基於官方規範與 GitHub 倉庫的一手調研，梳理 MCP 從 2024 年首版到 2026 年的生態演進：規範版本變更、三大 SDK
@@ -38,36 +39,36 @@ MCP 規範用日期做版本號（YYYY-MM-DD），到現在一共 8 個版本：
 
 幾個關鍵節點：
 
-**2025-03-26：Streamable HTTP 登場。** 在此之前遠端傳輸用的是 HTTP+SSE，2025-03-26 換成了 Streamable HTTP——單個 HTTP 端點支援 POST 和 GET，服務端可以選擇性地用 SSE 流式響應，還支援會話管理和斷線重連。舊的 HTTP+SSE 在 2025-11-25 被正式廢棄。
+**2025-03-26：Streamable HTTP 登場。** 在此之前遠端傳輸用的是 HTTP+SSE，2025-03-26 換成了 Streamable HTTP——單個 HTTP 端點支援 POST 和 GET，伺服端可以選擇性地用 SSE 串流回應，還支援會話管理和斷線重連。舊的 HTTP+SSE 在 2025-11-25 被正式廢棄。
 
-**2025-11-25：治理結構建立。** 這個版本不只是技術更新，它標誌著 MCP 從「Anthropic 的項目」變成了「社區驅動的開放標準」。正式建立了治理結構（SEP-932）、工作組和興趣小組機制（SEP-1302）、SDK 分級系統（SEP-1730）。具體治理細節後面單獨講。
+**2025-11-25：治理結構建立。** 這個版本不只是技術更新，它標誌著 MCP 從「Anthropic 的專案」變成了「社群驅動的開放標準」。正式建立了治理結構（SEP-932）、工作組和興趣小組機制（SEP-1302）、SDK 分級系統（SEP-1730）。具體治理細節後面單獨講。
 
 > 來源：[2025-11-25 Changelog](https://modelcontextprotocol.io/specification/2025-11-25/changelog)
 
 ---
 
-## Draft 版本：MCP 最大的一次「變臉」
+## 草案版本：MCP 最大的一次「變臉」
 
 2026-07-28-RC 是下一版規範的候選版本，草案已經在 [specification/draft](https://modelcontextprotocol.io/specification/draft) 公開了。這個版本的變化幅度遠超此前任何一次更新，說它是 MCP 的「變臉」一點也不過分。
 
 ### 無狀態化（SEP-2575）
 
-最震撼的變化。目前版本裡，客戶端和伺服器要先走一遍 `initialize`/`notifications/initialized` 握手建立會話，後面所有請求都依賴這個會話狀態。新版本把這個握手拿掉了。
+最炸裂的變化。目前版本裡，客戶端和伺服器要先走一遍 `initialize`/`notifications/initialized` 握手建立會話，後面所有請求都依賴這個會話狀態。新版本把這個握手幹掉了。
 
 之前：
 
 ```
-Client → Server: InitializeRequest（带能力声明）
-Server → Client: InitializeResponse（带服务器能力）
+Client → Server: InitializeRequest（帶能力宣告）
+Server → Client: InitializeResponse（帶伺服器能力）
 Client → Server: InitializedNotification
-// 之后所有请求依赖会话
+// 之後所有請求依賴工作階段
 ```
 
 之後：
 
 ```
-// 每个请求自带完整上下文，随发随走
-Client → Server: 任意请求
+// 每個請求自帶完整上下文，隨發隨走
+Client → Server: 任意請求
   _meta:
     io.modelcontextprotocol/protocolVersion: "2026-07-28"
     io.modelcontextprotocol/clientInfo: {name: "...", version: "..."}
@@ -76,21 +77,21 @@ Client → Server: 任意请求
 
 新增了一個 `server/discover` RPC 方法，伺服器必須實作，用來廣播自己支援的協定版本和能力。
 
-說真的，這個變化的影響比看起來大得多。無狀態意味著 MCP 伺服器可以像一般 HTTP API 一樣部署和水平擴展，不再需要維護會話，每個請求都是獨立的。對微服務架構來說簡直是天作之合。
+講真，這個變化的影響比看起來大得多。無狀態意味著 MCP 伺服器可以像普通 HTTP API 一樣部署和水平擴展，不再需要維護會話，每個請求都是獨立的。對微服務架構來說簡直是天作之合。
 
 > 來源：[Draft Changelog - SEP-2575](https://modelcontextprotocol.io/specification/draft/changelog)
 
-### 移除協定層級會話（SEP-2567）
+### 移除協定級會話（SEP-2567）
 
-跟無狀態化配套，`Mcp-Session-Id` HTTP header 直接移除。`tools/list`、`resources/list`、`prompts/list` 這些列表端點不再隨連線變化。伺服器如果需要跨呼叫的狀態，得自己想办法——例如把狀態句柄當作一般工具參數傳遞。
+跟無狀態化配套，`Mcp-Session-Id` HTTP header 直接移除。`tools/list`、`resources/list`、`prompts/list` 這些列表端點不再按連線變化。伺服器如果需要跨呼叫的狀態，得自己想办法——比如把狀態句柄當普通工具參數傳。
 
 > 來源：[Draft Changelog - SEP-2567](https://modelcontextprotocol.io/specification/draft/changelog)
 
 ### MRTR 多往返請求模式（SEP-2322）
 
-之前伺服器想從客戶端要額外資訊（例如讓使用者選個目錄、確認個操作），用的是 `roots/list`、`sampling/createMessage` 這些伺服器端發起的請求。新版本用 MRTR（Multi Round-Trip Requests）模式替換了這套機制。
+之前伺服器想從客戶端要額外資訊（比如讓使用者選個目錄、確認個操作），用的是 `roots/list`、`sampling/createMessage` 這些伺服器端發起的請求。新版本用 MRTR（Multi Round-Trip Requests）模式替換了這套機制。
 
-MRTR 的思路是：伺服器在回應裡回傳 `inputRequests`（我還需要什麼資訊），客戶端在下一次請求裡透過 `inputResponses` 給你。比之前「伺服器端反向呼叫客戶端」的方式清楚多了。
+MRTR 的思路是：伺服器在回應裡回傳 `inputRequests`（我還需要什麼資訊），客戶端在下一次請求裡透過 `inputResponses` 給你。比之前「伺服器端反向呼叫客戶端」的方式清晰多了。
 
 > 來源：[Draft Changelog - SEP-2322](https://modelcontextprotocol.io/specification/draft/changelog)
 
@@ -142,7 +143,7 @@ TypeScript SDK 是 monorepo 結構，拆成了幾個獨立的套件：
 - `@modelcontextprotocol/express` — Express 整合
 - `@modelcontextprotocol/hono` — Hono 整合
 
-v2 的一大亮點是引入 **Standard Schema** 支援，工具和 prompt 的 schema 可以用 Zod v4、Valibot、ArkType，不再綁定 Zod。
+v2 的一個亮點是引入 **Standard Schema** 支援，工具和 prompt 的 schema 可以用 Zod v4、Valibot、ArkType，不再綁定 Zod。
 
 > 來源：[github.com/modelcontextprotocol/typescript-sdk](https://github.com/modelcontextprotocol/typescript-sdk)
 
@@ -157,7 +158,7 @@ v2 的一大亮點是引入 **Standard Schema** 支援，工具和 prompt 的 sc
 | Java 版本 | Java 17+ |
 | 授權條款 | MIT |
 
-v2.0.0 是 1.x 以來首個大版本，跟 Spring AI 深度整合。模組拆分如下：
+v2.0.0 是 1.x 以來的第一個大版本，跟 Spring AI 深度整合。模組拆分如下：
 
 | 模組 | 用途 |
 |------|------|
@@ -208,13 +209,13 @@ Python SDK 的高階介面叫 `FastMCP`，支援 Resources、Tools、Prompts、E
 傳輸方面，**Streamable HTTP** 已經是生產部署的推薦選擇了，SSE 基本可以退休了。
 
 ```python
-# 安装
+# 安裝
 uv add "mcp[cli]"
 
-# 开发调试
+# 開發除錯
 uv run mcp dev server.py
 
-# 注册到 Claude Desktop
+# 註冊到 Claude Desktop
 uv run mcp install server.py
 ```
 
@@ -228,7 +229,7 @@ uv run mcp install server.py
 
 ---
 
-## MCP Registry：找 MCP 伺服器不用再四處翻了
+## MCP Registry：找 MCP 伺服器不用再到處翻了
 
 MCP Registry 是 MCP 伺服器的官方註冊中心，類似 npm 之於 Node.js 套件。以前想找一個 MCP 伺服器，得去 GitHub 上搜、去 awesome-mcp-servers 列表裡翻，現在有了統一的地方。
 
@@ -259,7 +260,7 @@ Registry 提供了 `mcp-publisher` CLI 工具，支援四種認證方式：
 
 ## MCP Apps：在聊天視窗裡執行互動式 UI
 
-這個擴充功能有點意思。MCP Apps 允許伺服器傳回**互動式 HTML 介面**，直接在聊天視窗裡渲染。以前 MCP 工具只能傳回文字、圖片、結構化資料，現在能傳回一個完整的互動式應用程式。
+這個擴充功能有點意思。MCP Apps 允許伺服器回傳**互動式 HTML 介面**，直接在聊天視窗裡渲染。以前 MCP 工具只能回傳文字、圖片、結構化資料，現在能回傳一個完整的互動式應用程式。
 
 ### 怎麼做到的？
 
@@ -270,9 +271,9 @@ Registry 提供了 `mcp-publisher` CLI 工具，支援四種認證方式：
 3. 在聊天中以沙箱化的 `<iframe>` 渲染
 4. App 和 Host 透過 postMessage 的 JSON-RPC 協定雙向通訊
 
-App 可以呼叫 MCP 工具、傳送訊息、更新上下文，但執行在沙箱裡——無法存取父頁面的 DOM、cookie、localStorage，也無法導覽父頁面。安全這部分不用擔心。
+App 可以呼叫 MCP 工具、發送訊息、更新上下文，但執行在沙箱裡——無法存取父頁面的 DOM、cookie、localStorage，也無法導覽父頁面。安全這塊不用擔心。
 
-### 什麼情境用得上？
+### 什麼場景用得上？
 
 - **資料視覺化**：互動式地圖、圖表，點擊鑽取
 - **複雜設定**：表單化的部署選項，帶驗證和預設值
@@ -292,7 +293,7 @@ App 可以呼叫 MCP 工具、傳送訊息、更新上下文，但執行在沙�
 
 ## 治理：MCP 不再是 Anthropic 的「私有專案」
 
-MCP 現在由 **Linux Foundation** 託管，法律實體是「Model Context Protocol, a Series of LF Projects, LLC」。程式碼採用 Apache License 2.0，文件採用 Creative Commons BY 4.0。
+MCP 現在由 **Linux Foundation** 託管，法律實體是 "Model Context Protocol, a Series of LF Projects, LLC"。程式碼採用 Apache License 2.0，文件採用 Creative Commons BY 4.0。
 
 ### 誰在管？
 
@@ -305,7 +306,7 @@ MCP 現在由 **Linux Foundation** 託管，法律實體是「Model Context Prot
 
 有個原則挺好：**治理成員身分基於個人能力，跟所屬公司無關**。沒有為任何公司保留的席位。
 
-MCP 的共同發明人 Justin Spahr-Summers 已經轉為榮譽退休（Emeritus）。
+MCP 的聯合發明人 Justin Spahr-Summers 已經轉為榮譽退休（Emeritus）。
 
 ### SEP 流程
 
@@ -331,7 +332,7 @@ MCP 花了不到兩年，從一個協議長成了一個完整的生態。幾個�
 
 > **參考來源**：
 > - [MCP 官方規範](https://modelcontextprotocol.io/specification)
-> - [MCP 規範 GitHub 倉庫](https://github.com/modelcontextprotocol/specification)
+> - [MCP 規範 GitHub 儲存庫](https://github.com/modelcontextprotocol/specification)
 > - [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)
 > - [MCP Java SDK](https://github.com/modelcontextprotocol/java-sdk)
 > - [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)

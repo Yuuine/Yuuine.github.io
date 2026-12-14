@@ -3,8 +3,9 @@ translationOf: /juc/synchronized/
 locale: zh-TW
 sourceHash: baa0aebf4f4148b4b9ce21062bc67e7032aa991535c2afedf5637e5fef2af844
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: synchronized 詳解
 description: 深入解析 Java synchronized 關鍵字的三種應用方式、底層原理及鎖升級機制。
 ---
@@ -14,20 +15,20 @@ synchronized 是 Java 中最常用的鎖，主要有三種應用方式：
 
 > 同步方法，為當前物件（this）加鎖，進入同步程式碼前要取得當前物件的鎖；
 > 同步靜態方法，為當前類別加鎖（鎖的是 Class 物件），進入同步程式碼前要取得當前類別的鎖；
-> 同步程式碼區塊，指定加鎖物件，對給定物件加鎖，進入同步程式碼區塊前要取得給定物件的鎖。
+> 同步程式碼區塊，指定加鎖物件，對給定物件加鎖，進入同步程式碼庫前要取得給定物件的鎖。
 
 ```java
-// 关键字在实例方法上，锁为当前实例
+// 關鍵字在實例方法上，鎖為目前實例
 public synchronized void instanceLock() {
     
 }
 
-// 关键字在静态方法上，锁为当前Class对象
+// 關鍵字在靜態方法上，鎖為目前Class物件
 public static synchronized void classLock() {
     
 }
 
-// 关键字在代码块上，锁为括号里面的对象
+// 關鍵字在程式碼區塊上，鎖為括號裡面的物件
 public void blockLock() {
     Object o = new Object();
     synchronized (o) {
@@ -51,8 +52,8 @@ public void blockLock() {
 在 JDK 1.6 及其以後，一個物件有四種鎖狀態，它們級別由低到高依次是：
 
 1. 無鎖狀態
-2. 偏向鎖狀態 
-3. 輕量級鎖狀態 
+2. 偏向鎖狀態
+3. 輕量級鎖狀態
 4. 重量級鎖狀態
 
 一般情況下鎖只能升級，不能降級。
@@ -94,7 +95,7 @@ public class BiasedLockDemo {
 
     public void doSomething() {
         synchronized (lock) {
-            // 业务逻辑
+            // 業務邏輯
         }
     }
 }
@@ -133,7 +134,7 @@ public class LightweightLockDemo {
 
     public void method() {
         synchronized (lock) {
-            // 短临界区
+            // 短臨界區
         }
     }
 
@@ -240,7 +241,7 @@ JVM 透過**複用這 64 位元**，在不同狀態下儲存不同資訊，實�
 
 #### 工作原理
 1. 執行緒 A 進入 synchronized：
-    - 在**自己堆疊框架**中建立 **Lock Record**
+    - 在**自己棧幀**中建立 **Lock Record**
     - **CAS 將物件 Mark Word 替換為指向 Lock Record 的指標**
     - Mark Word 最低位設為 `00`
 2. 執行緒 B 嘗試進入：
@@ -256,7 +257,7 @@ JVM 透過**複用這 64 位元**，在不同狀態下儲存不同資訊，實�
 #### 觸發條件
 - 輕量級鎖自旋失敗
 - 多執行緒**真實並行競爭**
-- 或直接高並行場景
+- 或直接高並行情境
 
 #### 工作原理
 1. JVM 為物件分配一個 **Monitor 物件**
@@ -272,18 +273,18 @@ JVM 透過**複用這 64 位元**，在不同狀態下儲存不同資訊，實�
 
 ```mermaid
 graph TD
-A[对象创建 无锁] --> B{是否启用偏向锁}
-    B -->|是| C[偏向锁 线程A]
-    B -->|否| D[轻量级锁 线程A CAS]
-    C -->|线程B 进入| E[检查偏向持有线程]
-    E -->|线程A 已退出| F[撤销偏向]
-    E -->|线程A 仍执行| G[升级轻量级锁]
+A[物件建立 無鎖] --> B{是否啟用偏向鎖}
+    B -->|是| C[偏向鎖 執行緒A]
+    B -->|否| D[輕量級鎖 執行緒A CAS]
+    C -->|執行緒B 進入| E[檢查偏向持有執行緒]
+    E -->|執行緒A 已退出| F[撤銷偏向]
+    E -->|執行緒A 仍執行| G[升級輕量級鎖]
     F --> D
-    G --> H[线程B 自旋 CAS]
-    H -->|成功| I[线程B 持有轻量级锁]
-    H -->|失败 超过阈值| J[升级重量级锁]
-    D -->|多线程竞争| J
-    J --> K[Monitor 队列 阻塞唤醒]
+    G --> H[執行緒B 自旋 CAS]
+    H -->|成功| I[執行緒B 持有輕量級鎖]
+    H -->|失敗 超過閾值| J[升級重量級鎖]
+    D -->|多執行緒競爭| J
+    J --> K[Monitor 佇列 阻塞喚醒]
 ```
 
 > - **升級不可逆**：一旦變為重量級鎖，不會降級（除非物件被回收）

@@ -3,8 +3,9 @@ translationOf: /sql/commonly_used_sql_statements/
 locale: zh-TW
 sourceHash: f58b02efbc0d6ccc23e172d391cc01e5c3b30a750175bb7370a99cecf2513d31
 engine: deepseek-chat
-translatedAt: '2026-12-13'
+translatedAt: '2026-12-14'
 reviewed: false
+codeMode: all
 title: SQL 常用語句
 description: 整理 SQL 常用語句，包括分組、聚合、連接查詢等核心語法，適合快速查閱。
 ---
@@ -12,10 +13,10 @@ description: 整理 SQL 常用語句，包括分組、聚合、連接查詢等�
 
 **`group by`**：
 
-- `group by` 子句將記錄分組到彙總行中。
+- `group by` 子句將記錄分組到彙總列中。
 - `group by` 為每個組返回一個記錄。
 - `group by` 通常還涉及聚合`count`，`max`，`sum`，`avg` 等。
-- `group by` 可以按一列或多列進行分組。
+- `group by` 可以按一欄或多欄進行分組。
 - `group by` 按分組欄位進行排序後，`order by` 可以以彙總欄位來進行排序。
 
 **分組**
@@ -51,7 +52,7 @@ HAVING COUNT(*) > 1;
 
 **`having` vs `where`**：
 
-- `where`：過濾指定的行，後面不能加聚合函數（分組函數）。`where` 在`group by` 前。
+- `where`：過濾指定的列，後面不能加聚合函數（分組函數）。`where` 在`group by` 前。
 - `having`：過濾分組，一般都是和 `group by` 連用，不能單獨使用。`having` 在 `group by` 之後。
 
 ## 子查詢
@@ -244,7 +245,7 @@ on table1.common_column1 = table2.common_column2;
 
 當兩個表中有同名的欄位時，為了幫助資料庫引擎區分是哪個表的欄位，在書寫同名字段名時需要加上表名。當然，如果書寫的欄位名在兩個表中是唯一的，也可以不使用以上格式，只寫欄位名即可。
 
-另外，如果兩張表的關聯欄位名相同，也可以使用 `USING`子句來代替 `ON`，舉個例子：
+另外，如果兩張表的關聯欄位名相同，也可以使用 `USING` 子句來代替 `ON`，舉個例子：
 
 ```sql
 # join....on
@@ -254,7 +255,7 @@ inner join Orders o
 on c.cust_id = o.cust_id
 order by c.cust_name;
 
-# 如果两张表的关联字段名相同，也可以使用USING子句：join....using()
+# 如果兩張表的關聯欄位名稱相同，也可以使用USING子句：join....using()
 select c.cust_name, o.order_num
 from Customers c
 inner join Orders o
@@ -285,13 +286,13 @@ SQL 允許在 `JOIN` 左邊加上一些修飾性的關鍵詞，從而形成不�
 對於 `INNER JOIN` 來說，還有一種隱式的寫法，稱為「**隱式內連接**」，也就是沒有 `INNER JOIN` 關鍵字，使用 `WHERE` 語句實現內連接的功能
 
 ```sql
-# 隐式内连接
+# 隱式內連接
 select c.cust_name, o.order_num
 from Customers c, Orders o
 where c.cust_id = o.cust_id
 order by c.cust_name;
 
-# 显式内连接
+# 顯式內連接
 select c.cust_name, o.order_num
 from Customers c inner join Orders o
 using(cust_id)
@@ -300,7 +301,7 @@ order by c.cust_name;
 
 ## 組合
 
-`UNION` 運算子將兩個或更多查詢的結果組合起來，並產生一個結果集，其中包含來自 `UNION` 中參與查詢的提取列。
+`UNION` 運算子將兩個或更多查詢的結果組合起來，並產生一個結果集，其中包含來自 `UNION` 中參與查詢的提取行。
 
 `UNION` 基本規則：
 
@@ -416,7 +417,7 @@ SQL 約束用於規定表中的資料規則。
 - `NOT NULL` - 指示某欄不能儲存 NULL 值。
 - `UNIQUE` - 保證某欄的每列必須有唯一的值。
 - `PRIMARY KEY` - NOT NULL 和 UNIQUE 的結合。確保某欄（或兩個欄多個欄的結合）有唯一標識，有助於更容易更快速地找到表中的一個特定的記錄。
-- `FOREIGN KEY` - 保證一個表中的資料匹配另一個表中的值的參照完整性。
+- `FOREIGN KEY` - 保證一個表中的資料符合另一個表中的值的參照完整性。
 - `CHECK` - 保證欄中的值符合指定的條件。
 - `DEFAULT` - 規定沒有給欄賦值時的預設值。
 
@@ -425,16 +426,16 @@ SQL 約束用於規定表中的資料規則。
 ```sql
 CREATE TABLE Users (
   Id INT(10) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '自增Id',
-  Username VARCHAR(64) NOT NULL UNIQUE DEFAULT 'default' COMMENT '用户名',
-  Password VARCHAR(64) NOT NULL DEFAULT 'default' COMMENT '密码',
-  Email VARCHAR(64) NOT NULL DEFAULT 'default' COMMENT '邮箱地址',
+  Username VARCHAR(64) NOT NULL UNIQUE DEFAULT 'default' COMMENT '使用者名稱',
+  Password VARCHAR(64) NOT NULL DEFAULT 'default' COMMENT '密碼',
+  Email VARCHAR(64) NOT NULL DEFAULT 'default' COMMENT '電子郵件地址',
   Enabled TINYINT(4) DEFAULT NULL COMMENT '是否有效',
   PRIMARY KEY (Id)
 ) ENGINE=InnoDB 
   AUTO_INCREMENT=2
   DEFAULT
   CHARSET=utf8mb4
-  COMMENT='用户表';
+  COMMENT='使用者表';
 ```
 
 ## 事務處理
@@ -453,23 +454,23 @@ CREATE TABLE Users (
 - `COMMIT` - 提交事務。
 
 ```sql
--- 开始事务
+-- 開始交易
 START TRANSACTION;
 
 -- 插入操作 A
 INSERT INTO `user`
 VALUES (1, 'root1', 'root1', 'xxxx@163.com');
 
--- 创建保留点 updateA
+-- 建立保留點 updateA
 SAVEPOINT updateA;
 
 -- 插入操作 B
 INSERT INTO `user`
 VALUES (2, 'root2', 'root2', 'xxxx@163.com');
 
--- 回滚到保留点 updateA
+-- 回復到保留點 updateA
 ROLLBACK TO updateA;
 
--- 提交事务，只有操作 A 生效
+-- 提交交易，只有操作 A 生效
 COMMIT;
 ```
