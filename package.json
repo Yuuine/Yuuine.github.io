@@ -14,7 +14,7 @@
     "test:translate": "node --test scripts/code-i18n.test.mjs"
   },
   "dependencies": {
-    "@shikijs/rehype": "^4.4.3",
+    "@shikijs/rehype": "^4.8.2",
     "geist": "^1.10.0",
     "gray-matter": "^4.0.3",
     "katex": "^0.18.9",
