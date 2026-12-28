@@ -78,7 +78,6 @@ export const zhTW = {
     eyebrow: 'Projects',
     title: '專案',
     description: '做過的專案與作品，包含技術選型、設計取捨與實作細節。',
-    stackLabel: '技術堆疊',
     empty: '尚未新增專案。',
     live: '線上網址 ↗',
     repo: 'GitHub ↗',

@@ -47,23 +47,30 @@ docs/*.visual-check.*
 next-env.d.ts
 
 # ==========================================================================
-# 本地工具与编辑器（只属于本机，不随仓库走）
+# 本地工具、编辑器与 AI 助手（只属于本机，不随仓库走）
 # ==========================================================================
+# 编辑器 / IDE
 .idea/
 .vscode/
-.trae
-.DS_Store
-Thumbs.db
-*.swp
-*.swo
+.trae/
 *.sublime-project
 *.sublime-workspace
+*.swp
+*.swo
 
 # 本地 AI 助手配置
 .claude/
 .codegraph/
+.openidea/
 CLAUDE.md
 *.local.json
+
+# 本机 npm 源配置
+.npmrc
+
+# 操作系统杂项
+.DS_Store
+Thumbs.db
 
 # ==========================================================================
 # 日志与临时文件

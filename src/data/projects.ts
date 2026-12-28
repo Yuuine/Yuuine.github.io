@@ -80,6 +80,8 @@ export const projects: Project[] = [
       en: 'RFM main window screenshot',
     },
     repo: 'https://github.com/Yuuine/RFM',
+    // 站内独立落地页（简中 / 英文），ProjectsView 会按当前语言选择对应地址
+    link: '/rfm/',
     year: '2026',
   },
   // 下面保留一个模板，填好字段即可出现在列表里：

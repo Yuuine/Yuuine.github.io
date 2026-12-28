@@ -85,7 +85,6 @@ export const zhCN = {
     eyebrow: 'Projects',
     title: '项目',
     description: '做过的项目与作品，包含技术选型、设计取舍和实现细节。',
-    stackLabel: '技术栈',
     empty: '还没有录入项目。',
     live: '线上地址 ↗',
     repo: 'GitHub ↗',

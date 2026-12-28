@@ -32,7 +32,15 @@ html:has(.hero) {
   scroll-snap-type: y proximity;
 }
 
+/* 短页面（如项目页只有两张卡片）时把页脚完整压到视口底部。
+   页头 + 正文 + 页脚纵向排列，下面的 main 用 flex-grow 吃掉剩余高度；
+   否则页脚会从首屏底部露出一截并被视口截断。
+   svh 避免移动端地址栏收放时高度跳动，vh 是旧浏览器的回退。 */
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
   font-family: var(--font-sans);
   font-size: var(--fs-3);
   line-height: var(--lh-body);
@@ -43,6 +51,10 @@ body {
   font-synthesis-weight: none;
   text-rendering: optimizeLegibility;
   overflow-wrap: break-word;
+}
+
+main {
+  flex: 1 0 auto;
 }
 
 img,

@@ -25,11 +25,16 @@
 
 /* ---- 头屏容器 ------------------------------------------------------------ */
 
+/* 头屏占满页头以下的整个首屏，下一屏内容不露头。
+   用 svh 而不是 vh：移动端地址栏收放时小视口高度稳定，不会来回跳。
+   仍保留 min-height，极端矮屏（如横屏手机）上头屏会自动长高，不裁内容。
+   第一行 vh 是给不支持 svh 的旧浏览器的回退。 */
 .hero {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: min(78vh, 46rem);
+  min-height: calc(100vh - var(--header-h) - 1px);
+  min-height: calc(100svh - var(--header-h) - 1px);
   overflow: hidden;
   border-bottom: var(--border-dotted);
   isolation: isolate;
@@ -211,5 +216,12 @@
   .mosaic {
     --cols: 8 !important;
     --rows: 12 !important;
+  }
+}
+
+/* 矮视口（横屏手机等）头屏放不下滚动提示，隐藏以免和标题挤在一起 */
+@media (max-height: 480px) {
+  .hero__scroll {
+    display: none;
   }
 }

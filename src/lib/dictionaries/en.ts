@@ -84,7 +84,6 @@ export const en = {
     eyebrow: 'Projects',
     title: 'Projects',
     description: 'Things I have built, with the technical choices and trade-offs behind them.',
-    stackLabel: 'Tech stack',
     empty: 'No projects recorded yet.',
     live: 'Live site ↗',
     repo: 'GitHub ↗',

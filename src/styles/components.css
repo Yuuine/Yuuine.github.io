@@ -737,8 +737,11 @@ html.is-dark-mode .icon-btn__moon {
    Footer
    ========================================================================== */
 
+/* 页脚与正文之间的间隔交给 auto margin：body 是撑满视口的纵向 flex
+   （见 base.css），内容短时页脚被推到视口底部并完整显示；
+   内容长时 auto 归零，正文自己的底部留白已经够用，不再叠一大段空档 */
 .footer {
-  margin-top: var(--sp-9);
+  margin-top: auto;
   padding-top: var(--sp-7);
   border-top: var(--border-dotted);
   background: var(--c-bg-sunk);

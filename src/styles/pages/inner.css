@@ -16,7 +16,9 @@
 
 .project-list {
   list-style: none;
-  padding: 0 0 var(--sp-7);
+  /* 底部留白收到 sp-6：短视口（~937px 高）下页脚正好完整贴底，
+     剩下的间距由 .footer 的 auto margin 补 */
+  padding: 0 0 var(--sp-6);
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
@@ -119,15 +121,6 @@
 
 .project--featured .project__name {
   font-size: 1.375rem;
-}
-
-.project__label {
-  margin-bottom: 0.25rem;
-  font-family: var(--font-mono);
-  font-size: var(--fs-1);
-  letter-spacing: var(--ls-wide);
-  text-transform: uppercase;
-  color: var(--c-faint);
 }
 
 @media (max-width: 720px) {

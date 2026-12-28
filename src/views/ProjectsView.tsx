@@ -2,10 +2,9 @@ import ProjectCover from '@/components/ProjectCover';
 import { getDictionary, type Locale } from '@/lib/i18n';
 import { getLocalizedProjects } from '@/lib/localize';
 
-function ProjectStack({ stack, label }: { stack: string[]; label?: string }) {
+function ProjectStack({ stack }: { stack: string[] }) {
   return (
     <div className="project__stack-group">
-      {label && <p className="project__label">{label}</p>}
       <ul className="project__stack">
         {stack.map((s) => (
           <li key={s}>{s}</li>
@@ -13,6 +12,12 @@ function ProjectStack({ stack, label }: { stack: string[]; label?: string }) {
       </ul>
     </div>
   );
+}
+
+/** 站内落地页按当前语言切换地址；外链原样返回 */
+function localizedLink(link: string | undefined, locale: Locale): string | undefined {
+  if (link === '/rfm/' && locale === 'en') return '/rfm/en/';
+  return link;
 }
 
 function ProjectLinks({
@@ -27,11 +32,15 @@ function ProjectLinks({
   repoLabel: string;
 }) {
   if (!repo && !link) return null;
+  const internal = link?.startsWith('/');
 
   return (
     <div className="project__links">
       {link && (
-        <a href={link} target="_blank" rel="noreferrer noopener">
+        <a
+          href={link}
+          {...(internal ? {} : { target: '_blank', rel: 'noreferrer noopener' })}
+        >
           {liveLabel}
         </a>
       )}
@@ -87,9 +96,9 @@ export default function ProjectsView({ locale }: { locale: Locale }) {
                 <p className="project__summary">{p.summary}</p>
                 {p.detail && <p className="project__detail">{p.detail}</p>}
 
-                <ProjectStack stack={p.stack} label={dict.projects.stackLabel} />
+                <ProjectStack stack={p.stack} />
                 <ProjectLinks
-                  repo={p.repo} link={p.link}
+                  repo={p.repo} link={localizedLink(p.link, locale)}
                   liveLabel={dict.projects.live}
                   repoLabel={dict.projects.repo}
                 />
@@ -110,7 +119,7 @@ export default function ProjectsView({ locale }: { locale: Locale }) {
 
                 <ProjectStack stack={p.stack} />
                 <ProjectLinks
-                  repo={p.repo} link={p.link}
+                  repo={p.repo} link={localizedLink(p.link, locale)}
                   liveLabel={dict.projects.live}
                   repoLabel={dict.projects.repo}
                 />

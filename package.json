@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@shikijs/rehype": "^4.4.3",
+    "geist": "^1.10.0",
     "gray-matter": "^4.0.3",
     "katex": "^0.18.9",
     "next": "16.3.7",

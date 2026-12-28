@@ -89,5 +89,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [zhEntry, ...translatedEntries];
   });
 
-  return [...uiRoutes, ...categoryRoutes, ...articleRoutes];
+  // RFM 独立站：只有简体中文与英文两份，路径也不走 localeHref 的前缀规则
+  const rfmPages = [
+    {
+      'zh-CN': `${SITE.url}/rfm/`,
+      en: `${SITE.url}/rfm/en/`,
+    },
+    {
+      'zh-CN': `${SITE.url}/rfm/features/`,
+      en: `${SITE.url}/rfm/en/features/`,
+    },
+  ];
+  const rfmRoutes: MetadataRoute.Sitemap = rfmPages.flatMap((languages) =>
+    Object.values(languages).map((url) => ({
+      url,
+      changeFrequency: 'weekly' as const,
+      priority: 0.8,
+      alternates: { languages },
+    })),
+  );
+
+  return [...uiRoutes, ...rfmRoutes, ...categoryRoutes, ...articleRoutes];
 }
