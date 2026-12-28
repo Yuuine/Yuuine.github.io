@@ -5,7 +5,31 @@ import {
   type ArticleMeta,
   type ArticleTranslation,
 } from './articles';
+import { projects, type Localized, type Project } from '@/data/projects';
 import { DEFAULT_LOCALE, LOCALES, type Locale, type TranslatedLocale } from './i18n';
+
+/** 按当前语言取项目文本，没有译文就回退到简体中文 */
+function pick(value: Localized, locale: Locale): string {
+  return value[locale] ?? value['zh-CN'];
+}
+
+/** 某个语言下的项目：所有可翻译字段已经是当前语言的纯文本 */
+export interface ResolvedProject extends Omit<Project, 'name' | 'summary' | 'detail' | 'coverAlt'> {
+  name: string;
+  summary: string;
+  detail?: string;
+  coverAlt?: string;
+}
+
+export function getLocalizedProjects(locale: Locale): ResolvedProject[] {
+  return projects.map((p) => ({
+    ...p,
+    name: pick(p.name, locale),
+    summary: pick(p.summary, locale),
+    detail: p.detail && pick(p.detail, locale),
+    coverAlt: p.coverAlt && pick(p.coverAlt, locale),
+  }));
+}
 
 /**
  * 一篇文章在某个语言下的完整表现。

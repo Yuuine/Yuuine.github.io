@@ -3,28 +3,138 @@
    跨页复用的 .placeholder 在 components.css
    ========================================================================== */
 
+/* 项目页内容比全站容器窄一档：卡片是文字为主的展示，拉太宽阅读时视线要来回跑 */
+.projects {
+  width: min(94vw, 60rem);
+  margin-inline: auto;
+}
+
+/* 项目页标题区压紧：全站 .page-head 是给带大标题的内页留的余量，这一页只有一行小标签 */
+.projects__head {
+  padding-block: var(--sp-5) var(--sp-4);
+}
+
 .project-list {
   list-style: none;
-  padding: 0 0 var(--sp-8);
+  padding: 0 0 var(--sp-7);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-6);
+  gap: var(--sp-4);
 }
 
 .project {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
-  padding: var(--sp-6);
+  gap: var(--sp-2);
+  padding: 1.25rem;
   background: var(--c-surface);
   border: 1px solid var(--c-line);
   border-radius: var(--radius-lg);
   transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
 }
 
-.project:hover {
+.project:hover,
+.project:focus-within {
   border-color: var(--c-1st);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---- 重点项目：左缩略图右文案 ------------------------------------------ */
+
+.project--media {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-5);
+  padding: 1.25rem;
+}
+
+.project__cover {
+  margin: 0;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: calc(var(--radius-lg) - 4px);
+  background: var(--c-bg-sunk);
+}
+
+.project__cover-btn {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.project__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+/* ---- 封面放大预览 -------------------------------------------------------- */
+
+.cover-dialog {
+  max-width: min(94vw, 1200px);
+  max-height: 90vh;
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+
+.cover-dialog::backdrop {
+  background: hsl(var(--hue-neutral) 20% 8% / 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.cover-dialog__img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(94vw, 1200px);
+  max-height: 90vh;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.project__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.project__top {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.project--featured .project__name {
+  font-size: 1.375rem;
+}
+
+.project__label {
+  margin-bottom: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-1);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--c-faint);
+}
+
+@media (max-width: 720px) {
+  .project--media {
+    grid-template-columns: 1fr;
+    gap: var(--sp-4);
+  }
 }
 
 .project__head {
@@ -35,37 +145,37 @@
 }
 
 .project__name {
-  font-size: var(--fs-5);
+  font-size: 1.25rem;
 }
 
 .project__year {
   font-family: var(--font-mono);
-  font-size: var(--fs-2);
+  font-size: var(--fs-1);
   color: var(--c-faint);
 }
 
 .project__summary {
-  font-size: var(--fs-4);
+  font-size: 0.95rem;
   color: var(--c-headline);
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 .project__detail {
   font-size: var(--fs-2);
   color: var(--c-muted);
-  line-height: 1.8;
+  line-height: 1.7;
 }
 
 .project__stack {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp-2);
+  gap: 0.375rem;
   list-style: none;
   padding: 0;
 }
 
 .project__stack li {
-  padding: 0.2rem 0.6rem;
+  padding: 0.15rem 0.5rem;
   font-family: var(--font-mono);
   font-size: var(--fs-1);
   color: var(--c-muted);
@@ -76,9 +186,9 @@
 .project__links {
   display: flex;
   gap: var(--sp-4);
-  padding-top: var(--sp-3);
+  padding-top: var(--sp-2);
   border-top: var(--border-dotted);
-  font-size: var(--fs-2);
+  font-size: 0.875rem;
 }
 
 /* ---- 关于页 -------------------------------------------------------------- */
