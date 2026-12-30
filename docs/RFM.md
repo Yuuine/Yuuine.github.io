@@ -15,7 +15,7 @@ RFM 是站点里的独立产品介绍页，包含中英文首页和技术文档�
 | 英文技术文档 | `/rfm/en/features/` | `src/app/(rfm-en)/rfm/en/features/page.tsx` |
 | 英文文档章节 | `/rfm/en/features/<slug>/` | `src/app/(rfm-en)/rfm/en/features/[slug]/page.tsx` |
 
-- 两组路由各有独立 root layout：`app/(rfm-zh)/layout.tsx`、`app/(rfm-en)/layout.tsx`，只提供 `<html>/<body>` 与 `geist` 自托管字体；这两个 layout 同时引入主站共用的 `components/Snowfall.tsx` 与 `styles/snowfall.css`，所以 RFM 页面也有和主站一致的冬季雪花（`z-index: 40`，在悬浮顶栏 `50`、抽屉 `80+` 与图的放大灯箱 `100` 之下；只在每年 11 月 15 日至次年 3 月 1 日按北京时间显示，见 `components/Snowfall.tsx#isSnowSeason`）。
+- 两组路由各有独立 root layout：`app/(rfm-zh)/layout.tsx`、`app/(rfm-en)/layout.tsx`，只提供 `<html>/<body>` 与 `geist` 自托管字体；这两个 layout 同时引入主站共用的 `components/Snowfall.tsx` 与 `styles/snowfall.css`，所以 RFM 页面也有和主站一致的冬季雪花（`z-index: 40`，在悬浮顶栏 `50`、抽屉 `80+` 与图的放大灯箱 `100` 之下；只在每年 11 月 15 日至次年 3 月 1 日按北京时间显示，见 `components/Snowfall.tsx#isSnowSeason`）。顶栏最右侧同样有主站同款的飘雪开关（`components/SnowToggle.tsx`，标签在 `copy.ts` 的 `nav.snowLabel`），偏好与主站共用 `localStorage` 的 `snow` 键。
 - 样式由各路由的嵌套 layout 引入：首页 `(home)/layout.tsx` → `rfm.css` + `rfm-topbar.css`；技术文档 `features/layout.tsx` → `rfm-features.css`（Tailwind）+ `rfm-topbar.css` + `rfm-docs.css`。
 - 目录速查：
 

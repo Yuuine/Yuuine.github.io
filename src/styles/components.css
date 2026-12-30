@@ -149,6 +149,11 @@ html.is-dark-mode .icon-btn__moon {
   display: none;
 }
 
+/* 飘雪开关关闭态：图标压暗（斜线由 snowfall.css 按 aria-pressed 显示） */
+.icon-btn.snow-toggle[aria-pressed='false'] {
+  opacity: 0.5;
+}
+
 /* ---- 语言下拉 ------------------------------------------------------------ */
 
 .lang {

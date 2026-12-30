@@ -22,6 +22,7 @@ export const zhCN = {
     home: '首页',
     github: 'GitHub',
     theme: '切换浅色 / 深色主题',
+    snow: '切换飘雪特效',
     language: '切换语言',
   },
 

@@ -15,6 +15,20 @@
   pointer-events: none;
 }
 
+/* 右上角的飘雪开关（components/SnowToggle.tsx）：按钮本身复用各页头的图标按钮样式，
+   关闭时在雪花上叠一条斜线（随 aria-pressed 切换），颜色压暗交给各页头自己的规则 */
+.snow-toggle svg {
+  display: block;
+}
+
+.snow-toggle__slash {
+  display: none;
+}
+
+.snow-toggle[aria-pressed='false'] .snow-toggle__slash {
+  display: block;
+}
+
 @media print {
   .snowfall {
     display: none;

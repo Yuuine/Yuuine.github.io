@@ -19,6 +19,7 @@ export const zhTW = {
     home: '首頁',
     github: 'GitHub',
     theme: '切換淺色 / 深色主題',
+    snow: '切換飄雪特效',
     language: '切換語言',
   },
 

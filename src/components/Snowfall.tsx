@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { readSnowPref, subscribeSnowPref } from './snow-preference';
 
 /**
  * 飘雪季节：每年 11 月 15 日至次年 3 月 1 日（两端都含），按北京时间（Asia/Shanghai）的日期判断，
@@ -125,6 +126,8 @@ function makeFlake(width: number, height: number, fromTop: boolean): Flake {
  * - 颜色跟随站点主题：浅色模式是中性灰（浅底上可见），深色模式是白色，监听 html 的 class 切换
  * - 只在飘雪季节渲染（见 isSnowSeason）：11 月 15 日至次年 3 月 1 日，按北京时间；
  *   页面一直开着时每分钟复查一次，跨过季末 / 季初会自动停掉或出现（标签页切回前台也会立即复查）
+ * - 受页头右上角的飘雪开关（SnowToggle）控制：偏好存在 localStorage `snow`（见 snow-preference.ts），
+ *   关闭后立即停掉动画并清空画布，重新开启或换标签页修改都会同步过来
  * - prefers-reduced-motion: reduce 时不绘制、不启动动画；标签页隐藏时暂停；打印时隐藏
  * - 不引入任何依赖，每帧约 60–100 次描边 / 绘制
  */
@@ -132,6 +135,10 @@ export default function Snowfall() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // null = 还没在客户端判断过（首屏服务端渲染出空 canvas，避免 hydration 不一致）；false = 非冬季，不渲染
   const [inSeason, setInSeason] = useState<boolean | null>(null);
+  // 访客的开关偏好；首帧就在客户端读 localStorage（服务端按默认开启，渲染结果与偏好无关，不产生 hydration 差异）
+  const [snowOn, setSnowOn] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : readSnowPref(),
+  );
 
   useEffect(() => {
     const check = () => setInSeason((prev) => {
@@ -147,8 +154,10 @@ export default function Snowfall() {
     };
   }, []);
 
+  useEffect(() => subscribeSnowPref(setSnowOn), []);
+
   useEffect(() => {
-    if (inSeason !== true) return;
+    if (inSeason !== true || !snowOn) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -270,7 +279,7 @@ export default function Snowfall() {
       reduceQuery.removeEventListener('change', onReduceChange);
       themeObserver.disconnect();
     };
-  }, [inSeason]);
+  }, [inSeason, snowOn]);
 
   if (inSeason === false) return null;
   return <canvas ref={canvasRef} className="snowfall" aria-hidden="true" />;

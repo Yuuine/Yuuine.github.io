@@ -1,3 +1,4 @@
+import SnowToggle from '@/components/SnowToggle';
 import { rfmCopy, type RfmLocale } from './copy';
 import { ArrowUpRightIcon, GitHubIcon } from './icons';
 import { RFM_CHANGELOG, RFM_REPO } from './links';
@@ -84,6 +85,10 @@ export default function RfmTopbar({
             <GitHubIcon />
             <span className="rfm-topbar__gh-label">{c.nav.github}</span>
           </a>
+          <SnowToggle
+            className="rfm-topbar__ghost rfm-topbar__ghost--btn rfm-topbar__snow"
+            label={c.nav.snowLabel}
+          />
         </div>
       </div>
     </header>

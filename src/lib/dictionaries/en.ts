@@ -24,6 +24,7 @@ export const en = {
     home: 'Home',
     github: 'GitHub',
     theme: 'Switch between light and dark theme',
+    snow: 'Toggle snowfall effect',
     language: 'Switch language',
   },
 

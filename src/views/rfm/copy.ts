@@ -56,6 +56,7 @@ export interface RfmCopy {
     githubLabel: string;
     lang: string;
     langLabel: string;
+    snowLabel: string;
   };
   docs: RfmDocsCopy;
   footer: {
@@ -102,6 +103,7 @@ export const rfmCopy: Record<RfmLocale, RfmCopy> = {
       githubLabel: 'RFM 的 GitHub 仓库',
       lang: 'English',
       langLabel: 'Switch to English',
+      snowLabel: '切换飘雪特效',
     },
     docs: {
       meta: {
@@ -184,6 +186,7 @@ export const rfmCopy: Record<RfmLocale, RfmCopy> = {
       githubLabel: 'RFM GitHub repository',
       lang: '简体中文',
       langLabel: '切换到简体中文',
+      snowLabel: 'Toggle snowfall effect',
     },
     docs: {
       meta: {
