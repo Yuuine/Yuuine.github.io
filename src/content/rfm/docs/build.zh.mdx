@@ -7,7 +7,9 @@ RFM 是单 crate 的 Rust 二进制程序，只发布 Windows x64 产物：便�
 
 ## 构建 [#build]
 
-工具链文件 rust-toolchain.toml 将 Rust 固定为 1.100.1（含 rustfmt、clippy），Cargo.toml 声明 edition 2024 与 rust-version 1.100。发布目标为 Windows x64 MSVC；.cargo/config.toml 为该目标设置 `+crt-static`，静态链接 Microsoft C 运行时。独立 exe 审计据此要求 PE 子系统为 GUI、零非系统 DLL 导入、零同目录 DLL。
+构建产物是不依赖同目录 DLL 的单文件 exe：静态链接 CRT、入口声明 GUI 子系统、图标资源在编译期嵌入；发布 profile 只调 strip、thin LTO 与 codegen-units 三项。
+
+具体实现上，工具链文件 rust-toolchain.toml 将 Rust 固定为 1.100.1（含 rustfmt、clippy），Cargo.toml 声明 edition 2024 与 rust-version 1.100。发布目标为 Windows x64 MSVC；.cargo/config.toml 为该目标设置 `+crt-static`，静态链接 Microsoft C 运行时。独立 exe 审计据此要求 PE 子系统为 GUI、零非系统 DLL 导入、零同目录 DLL。
 
 `build.rs` 只做一件事：通过 embed-resource 把 assets/app-icon.rc（图标资源 ID 1）编入可执行文件。GPUI 的 Windows 后端按资源 ID 1 加载窗口类图标，任务栏、Alt+Tab 与资源管理器里的 exe 图标都来自这里：
 
@@ -27,7 +29,9 @@ fn main() {
 
 ## CI 与发布 [#ci]
 
-CI 工作流在推送到 main 和所有拉取请求上运行，单 job 位于 windows-latest（限时 45 分钟）：安装 Rust 1.100.1，缓存 cargo registry、git 与 target（键含 Cargo.lock 哈希），随后依次执行格式检查、clippy（-D warnings）、按模块单元测试、release 构建、针对 release exe 的分模块 E2E 冒烟、独立 exe 审计与 cargo audit。
+CI 与发布是两条独立流水线：`.github/workflows/ci.yml` 在 main 与拉取请求上负责格式、静态检查、单元测试、release 构建与 exe 审计；`.github/workflows/release-plz.yml` 在 main 上由 release-plz 生成发布 PR 与 tag，再由 Windows job 打包、生成清单、上传资产并把草稿 Release 转为正式版。
+
+具体实现上，CI 工作流的单 job 位于 windows-latest（限时 45 分钟）：安装 Rust 1.100.1，缓存 cargo registry、git 与 target（键含 Cargo.lock 哈希），随后依次执行格式检查、clippy（-D warnings）、按模块单元测试、release 构建、针对 release exe 的分模块 E2E 冒烟、独立 exe 审计与 cargo audit。
 
 发布工作流由推送到 main 触发，三个 job 串成一条链：
 
@@ -58,13 +62,15 @@ tag 必须严格等于 v 加 Cargo.toml 中的三段版本号，否则 package j
 
 ## 发布产物与清单 [#artifacts]
 
+每次发布上传三个固定名字的资产：便携版、安装包与更新清单；清单记录版本以及两个产物的 URL、大小与 SHA-256，应用内更新只按清单校验。
+
+具体实现上，产物来源见下表；三个资产都使用固定文件名，配合 GitHub 的 /releases/latest/download/ 地址，始终指向最新正式版。
+
 | 产物 | 生成方式 | 用途 |
 | --- | --- | --- |
 | RFM.exe | target/release/RFM.exe 的副本 | 便携版，单文件运行 |
 | RFM-Setup.exe | Inno Setup 编译 installer/RFM.iss | 安装版，写入卸载信息与快捷方式 |
 | latest.json | scripts/make-update-manifest.ps1 | 应用内更新清单（schema 1） |
-
-三个资产都使用固定文件名，配合 GitHub 的 /releases/latest/download/ 地址，始终指向最新正式版。
 
 安装脚本 installer/RFM.iss 的关键配置：固定 AppId，默认安装到 `{autopf}\RFM`（64 位模式，仅 x64compatible，需要管理员权限）；开始菜单创建 RFM 快捷方式，桌面快捷方式作为附加任务默认不勾选；安装完成后以原用户身份启动 RFM；卸载入口使用 exe 图标；安装包采用 LZMA2 ultra64 与固态压缩、modern 向导。版本号只能由打包脚本通过 `AppVersion` 传入。
 
@@ -74,15 +80,21 @@ tag 必须严格等于 v 加 Cargo.toml 中的三段版本号，否则 package j
 
 ## 应用内更新 [#update]
 
-「设置 → 关于与更新」的更新卡片由 `src/ui/update.rs` 驱动，状态机与后台逻辑位于 `src/update/`。后台线程通过 mpsc 通道上报事件，UI 在每 25 ms 一次的轮询中排空（见《设计》的轮询机制），状态为 Idle、Checking、Available 或 UpToDate、Downloading、Verifying、Ready 与 Error。
+应用内更新是一个状态机：后台线程负责检查、下载与校验，结果经 mpsc 通道上报，UI 在 25 ms 轮询中排空并给出对应操作；只有安装版会下载并运行安装器，便携版只打开 Releases 页面。
+
+具体实现上，「设置 → 关于与更新」的更新卡片由 `src/ui/update.rs` 驱动，状态机与后台逻辑位于 `src/update/`。后台线程通过 mpsc 通道上报事件，UI 在每 25 ms 一次的轮询中排空（见《设计》的轮询机制），状态为 Idle、Checking、Available 或 UpToDate、Downloading、Verifying、Ready 与 Error。
 
 ### 安装方式判定 [#install-mode]
 
-启动时读取 Inno Setup 写入的卸载键（固定 AppId 加 _is1 后缀）下的 InstallLocation，同时检查 HKLM / HKCU 与 64 / 32 位视图；当前 exe 所在目录与某个安装位置相同即判定为安装版，否则为便携版。
+启动时通过 Inno Setup 写入的卸载键判断当前 exe 是安装版还是便携版：读取该键下的 InstallLocation，与当前 exe 所在目录比对，一致即安装版，否则便携版。
+
+具体实现上，卸载键由固定 AppId 加 _is1 后缀组成，同时检查 HKLM / HKCU 与 64 / 32 位视图（`src/update/install.rs`）。
 
 ### 检查、下载与校验 [#check-verify]
 
-检查更新在后台线程 rfm-update-check 中执行：WinHTTP 以 HTTPS 读取最新 Release 的 `latest.json`（响应上限 256 KiB），校验 schema、三段数字版本号、tag 必须为 v 加版本号、更新说明不超过 32K 字符、资产地址必须以 Releases 前缀开头并以对应文件名结尾、大小在 1 到 200 MiB 之间、SHA-256 为 64 位十六进制。版本按三段数字比较，大于当前内置版本才进入 Available。
+检查更新只读取并校验最新 Release 的 `latest.json`，版本号高于当前内置版本才进入可用状态；下载仅针对安装版：安装包流式写入临时目录的 `.part` 文件并边写边算 SHA-256，大小与摘要都匹配后才改名为安装器，任何一步失败都删除半成品。
+
+具体实现上，检查更新在后台线程 rfm-update-check 中执行：WinHTTP 以 HTTPS 读取 `latest.json`（响应上限 256 KiB），校验 schema、三段数字版本号、tag 必须为 v 加版本号、更新说明不超过 32K 字符、资产地址必须以 Releases 前缀开头并以对应文件名结尾、大小在 1 到 200 MiB 之间、SHA-256 为 64 位十六进制。版本按三段数字比较，大于当前内置版本才进入 Available。
 
 ```rust title="src/update/manifest.rs"
 pub const MANIFEST_URL: &str = "https://github.com/Yuuine/RFM/releases/latest/download/latest.json";
@@ -92,7 +104,7 @@ pub const MANIFEST_MAX_BYTES: u64 = 256 * 1024;
 pub const ASSET_MAX_BYTES: u64 = 200 * 1024 * 1024;
 ```
 
-下载仅针对安装版。后台线程 rfm-update-download 把安装包流式写入临时目录下 `updates\<version>\RFM-Setup.exe.part`，边写边计算 SHA-256；接收字节超过清单或最终大小不等于清单都立即失败并删除 `.part`。写入完成后比较摘要，不一致则删除文件并报告校验失败，一致则原子重命名为 RFM-Setup.exe。取消标志在每个数据块检查，取消后清理 `.part` 并回到 Available；下载失败会保留清单，可直接「重试下载」而无需重新检查。
+下载在后台线程 rfm-update-download 中执行（`src/update/download.rs`）：把安装包流式写入临时目录下 `updates\<version>\RFM-Setup.exe.part`，边写边计算 SHA-256；接收字节超过清单或最终大小不等于清单都立即失败并删除 `.part`。写入完成后比较摘要，不一致则删除文件并报告校验失败，一致则原子重命名为 RFM-Setup.exe。取消标志在每个数据块检查，取消后清理 `.part` 并回到 Available；下载失败会保留清单，可直接「重试下载」而无需重新检查。
 
 | 步骤 | 安装版 | 便携版 |
 | --- | --- | --- |

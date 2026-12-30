@@ -3,9 +3,11 @@ title: 技术栈与单 crate 架构
 description: "RFM 的依赖清单、src 顶层模块分层、启动顺序与平台目标。"
 ---
 
-RFM 是单 crate 的 Rust 桌面程序：Cargo 清单只定义一个包 `rfm` 和一个可执行目标 `RFM.exe`，面向 Windows x64。界面、SSH/SFTP 引擎、传输与支撑模块都在 `src/` 下的同一组顶层模块中，由入口文件 `main.rs` 统一完成参数解析、配置预检、服务打开和窗口启动。
+RFM 是单 crate 的 Rust 桌面程序：Cargo 清单只定义一个包 `rfm` 和一个可执行目标 `RFM.exe`，面向 Windows x64。界面、SSH/SFTP 引擎、传输与支撑模块都在 `src/` 下的同一组顶层模块中，按依赖方向分层；入口文件 `main.rs` 统一完成参数解析、配置预检、服务打开和窗口启动。
 
 ## 依赖与技术栈 [#dependencies]
+
+依赖按运行时职责分成界面、SSH/SFTP、异步运行时、凭据、配置与数据、本机集成与构建七类，每类只启用当前用到的特性；除 tokio 外版本都用 `=` 锁到精确版本，工具链与发布优化项同样固定。
 
 包的元信息集中在 `Cargo.toml`：
 
@@ -23,7 +25,7 @@ name = "RFM"
 path = "src/main.rs"
 ```
 
-工具链由 rust-toolchain.toml 固定为 1.100.1（含 rustfmt、clippy）。运行时依赖按用途分组如下，除 tokio 外都以 `=` 锁到精确版本。
+具体实现上，工具链由 rust-toolchain.toml 固定为 1.100.1（含 rustfmt、clippy）。运行时依赖按用途分组如下：
 
 | 领域 | 依赖 | 版本与用途 |
 | --- | --- | --- |
@@ -35,11 +37,11 @@ path = "src/main.rs"
 | 本机集成 | rfd、log、sha2 | 0.18.0 原生文件对话框、0.4.35 库日志桥接、0.11.3 更新校验 |
 | 构建 | embed-resource | 3.0.12：`build.rs` 嵌入图标资源 |
 
-发布配置 `[profile.release]` 打开 strip、thin LTO 并把 codegen-units 设为 1；产物与打包流程见[构建、发布与更新](/rfm/features/build/)。
+发布配置 `[profile.release]` 只调三项：打开 strip、thin LTO 并把 codegen-units 设为 1；产物与打包流程见[构建、发布与更新](/rfm/features/build/)。
 
 ## 单 crate 模块划分 [#modules]
 
-`main.rs` 顶部的 `mod` 声明列出全部顶层模块。按依赖关系，它们分为入口、界面层、引擎层、支撑层，以及看守进程与应用内更新两个独立模块。
+顶层模块按依赖方向分层：界面层只通过 Command / Event 与引擎层交互，引擎层不引用任何 UI 类型，支撑层被上面两层共用，看守进程与应用内更新是两个独立模块。`main.rs` 顶部的 `mod` 声明列出全部顶层模块。
 
 ### 模块分层图 [#diagram] [toc]
 
@@ -75,7 +77,9 @@ path = "src/main.rs"
 
 ## 入口与启动顺序 [#startup]
 
-`main` 按固定顺序完成参数、路径、服务与窗口的初始化：
+启动有两条路径：命中看守参数时进程直接进入看守模式等待主进程退出，不加载 GPUI；正常启动按固定顺序完成参数解析、路径与配置预检、服务与日志打开、派生看守进程和进入 GPUI，配置预检发现问题时不打开主窗口，改为打开恢复窗口。
+
+具体实现上，`main` 的初始化顺序如下：
 
 1. 看守分支：先解析看守参数（`--crash-guard <pid>`）；命中时进程转为看守模式等待主进程退出，不加载 GPUI，也不创建窗口。
 2. 参数解析：处理 `--version`、`--help` 与自动化选项；选项包括 `--data-dir`、`--memory-credentials`、`--automation-scenario` 与 `--exit-after-ms`，非法参数以退出码 2 结束。
@@ -99,8 +103,8 @@ fn main() {
 
 ## 平台与目标 [#platform]
 
-RFM 只面向 Windows x64：README 标注系统要求为 Windows 10 1903+ / Windows 11（x64），Cargo 配置为 `x86_64-pc-windows-msvc` 加上 `+crt-static` 静态 CRT。
+RFM 只面向 Windows x64：入口声明 GUI 子系统、静态链接 CRT、图标资源内嵌，产物是不依赖同目录 DLL 的单文件 exe；所有 Win32 集成点由条件编译隔离，非 Windows 分支提供空实现或等价降级，使测试可以在其它平台编译。README 标注系统要求为 Windows 10 1903+ / Windows 11（x64），Cargo 配置为 `x86_64-pc-windows-msvc` 加上 `+crt-static`。
 
 - 子系统：入口用 `#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]` 声明 GUI 子系统，发布与调试可执行文件都不弹控制台；测试保留控制台。`--version`、`--help` 等输出先 `AttachConsole` 连接父控制台，已有的管道或文件句柄保持原样。
 - 图标资源：`build.rs` 用 embed-resource 编译应用图标资源，以资源 ID 1 嵌入可执行文件，供 GPUI 窗口类图标使用。
-- 条件编译：`#[cfg(windows)]` 与 `#[cfg(target_os = "windows")]` 集中在 Win32 集成处。`ssh/power.rs` 的睡眠唤醒回调、`update/http.rs` 的 WinHTTP 传输、`update/install.rs` 的 Inno 注册表检测与提权启动、`crash_guard.rs` 的进程句柄等待，以及 `ui/` 的窗口控制区与自然排序（`StrCmpLogicalW`）都由条件编译切换；非 Windows 分支提供空实现或等价降级，使测试可在其它平台编译。
+- 条件编译：`#[cfg(windows)]` 与 `#[cfg(target_os = "windows")]` 集中在 Win32 集成处。`ssh/power.rs` 的睡眠唤醒回调、`update/http.rs` 的 WinHTTP 传输、`update/install.rs` 的 Inno 注册表检测与提权启动、`crash_guard.rs` 的进程句柄等待，以及 `ui/` 的窗口控制区与自然排序（`StrCmpLogicalW`）都由条件编译切换。

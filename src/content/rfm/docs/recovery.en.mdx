@@ -3,11 +3,13 @@ title: Logging, crash guard & recovery
 description: "Log file format, crash guard exit-code rules and error page, SSH reconnect, and recovery on startup and update."
 ---
 
-RFM has three recovery paths: logging writes runtime events line by line to a file, the crash guard shows a full-window error page when the main process exits non-zero, and the SSH service reconnects and restores the session after a drop or a system wake. This chapter covers the on-disk format, decision rules and recovery steps of each path.
+RFM has three recovery paths: logging writes runtime events line by line to a file, the crash guard shows a full-window error page when the main process exits non-zero, and the SSH service reconnects and restores the session after a drop or a system wake; startup and update bring two more. This chapter covers the decision rules, recovery steps and on-disk formats of each path.
 
 ## Logging [#logging]
 
-The application log is written to `%LOCALAPPDATA%\RemoteFileManager\logs\app.log`; an automation launch can redirect the whole data directory elsewhere, in which case the log becomes logs/app.log under that directory. Each entry is appended as one line made of a UTC timestamp, level, module and message:
+The log is a line-appended text file, and the latest 500 events are also kept in an in-memory ring buffer that feeds the log console in the status bar; each event takes one line with a UTC timestamp, level, module and message, and rotation is checked before every write. By default only the app's INFO and above are recorded, relaxable to DEBUG through an environment variable.
+
+In the implementation (`src/logging.rs`), the application log is written to `%LOCALAPPDATA%\RemoteFileManager\logs\app.log`; an automation launch can redirect the whole data directory elsewhere, in which case the log becomes logs/app.log under that directory. Each line has four parts:
 
 ```rust title="src/logging.rs"
 let line = format!(
@@ -19,7 +21,7 @@ let line = format!(
 );
 ```
 
-Levels are ERROR, WARN, INFO and DEBUG; by default only the app's INFO and above are kept. russh and russh_sftp library logs are bridged into the same file through the log crate, never the in-app console, and only WARN/ERROR are kept by default. With `RFM_LOG=debug` both app and library logs relax to DEBUG; third-party TRACE is never written. Every event also enters a 500-entry in-memory ring buffer that feeds the log console in the status bar.
+Levels are ERROR, WARN, INFO and DEBUG; by default only the app's INFO and above are kept. russh and russh_sftp library logs are bridged into the same file through the log crate, never the in-app console, and only WARN/ERROR are kept by default. With `RFM_LOG=debug` both app and library logs relax to DEBUG; third-party TRACE is never written. Every event also enters the 500-entry (`LOG_BUFFER_CAPACITY`) in-memory ring buffer that feeds the log console in the status bar.
 
 Rotation is checked before each write: once the current file reaches 2 MiB the oldest history file is deleted, the remaining history files shift by one, and the current file is renamed to the first history slot; the disk always holds the current file plus 3 history files. Failed renames are ignored and later lines keep going to the current file.
 
@@ -31,7 +33,7 @@ Callers pass only event names and fields — never passwords, passphrases, priva
 
 ### Representative events [#events]
 
-Application messages share one structured text form, `event=<名称> key=value …`; values containing whitespace, quotes, equals signs or backslashes are double-quoted and escaped. Grouped by module, the ones that matter when diagnosing are:
+Application messages share one structured text form, `event=<name> key=value …`, one event per line; values containing whitespace, quotes, equals signs or backslashes are double-quoted and escaped, so events can be looked up by event name and field. Grouped by module, the ones that matter when diagnosing are:
 
 | Module | Events | Recorded content |
 | --- | --- | --- |
@@ -43,7 +45,9 @@ Application messages share one structured text form, `event=<名称> key=value �
 
 ## Crash guard [#crash-guard]
 
-After opening its services the main process spawns `RFM.exe --crash-guard <pid>`, passing its own process id and original arguments; the child starts with CREATE_NO_WINDOW and all standard streams nulled. A failed spawn only writes a crash_guard_spawn_failed warning to the log and does not affect the main flow.
+Crash recovery relies on a separate guard process: it exits silently when the main process exits normally, and on a non-zero exit it reads crash metadata, classifies the error and shows the full-window error page; the page's restart button relaunches the main process with the forwarded original arguments. The main process only installs the panic hook, writes crash metadata and spawns the guard.
+
+In the implementation (`src/crash_guard.rs`, `src/main.rs`, `src/ui/crash.rs`), after opening its services the main process spawns `RFM.exe --crash-guard <pid>`, passing its own process id and original arguments; the child starts with CREATE_NO_WINDOW and all standard streams nulled. A failed spawn only writes a crash_guard_spawn_failed warning to the log and does not affect the main flow.
 
 Once the guard recognises that argument it only waits: it does not initialise GPUI, opens the main process handle with OpenProcess and blocks indefinitely in WaitForSingleObject; if the process cannot be opened it exits silently.
 
@@ -70,7 +74,9 @@ The error page is a single card in the guard's own window: the title「程序遇
 
 ## Connection recovery [#reconnect]
 
-KeepAlive uses a 10 s interval and at most 2 unanswered probes, sets no idle timeout, and disables Nagle on the connection. After roughly 30 s (3 intervals) without data from the server, the session ends with KeepAliveTimeout; the disconnect reason is normalised to a label such as user_requested, keepalive_timeout or transport_error and written to the log.
+Connection recovery runs as probe → classify the disconnect → reconnect automatically → restore the session: KeepAlive detects a dead connection, automatic reconnect triggers only on unexpected drops and retries with a fixed backoff sequence, and after success it reopens the transfer channel, re-lists the current directory and resumes parked transfer tasks; a system resume from sleep runs one lightweight probe and enters reconnect if it fails.
+
+In the implementation (`src/ssh/service.rs`, `src/ssh/power.rs`), KeepAlive uses a 10 s interval and at most 2 unanswered probes, sets no idle timeout, and disables Nagle on the connection. After roughly 30 s (3 intervals) without data from the server, the session ends with KeepAliveTimeout; the disconnect reason is normalised to a label such as user_requested, keepalive_timeout or transport_error and written to the log.
 
 Automatic reconnect is on by default and triggers only on unexpected drops: a server-initiated disconnect, a KeepAlive timeout or a transport error. The engine starts attempt 1 immediately; after failures it backs off at 0.5 s, 1 s, 2 s, 5 s and 10 s, then repeats 10 s. Timeouts, connection refused, host unreachable, DNS failure, transport errors and SFTP unavailable are retryable; authentication, key, credential and host-key errors are terminal and stop the reconnect with a reported failure. A user disconnect or a new connection cancels the reconnect, and during a wait the user can retry now to skip the backoff. While reconnecting the UI keeps the remote snapshot and shows a reconnecting state until the attempt succeeds or fails.
 
@@ -80,6 +86,8 @@ After a successful reconnect, the UI sends a new open-transfer-channel command (
 
 ## Startup and update recovery [#startup-update]
 
-Startup performs a read-only inspection of the connection profiles and settings files. If either is corrupt, unreadable or of an unsupported version, the main window is not opened and no crash guard is spawned; instead a standalone recovery window lists the problem files and backup paths and offers only「退出程序」and「备份并重建」. Nothing is modified until the user confirms; confirming backs up the original files and starts with defaults, logging a config_recovered event with the backup path. Backup naming and directories are covered in [Data, config & credentials](/rfm/en/features/data/).
+Startup recovery only takes over when a config file has a problem: it modifies nothing, runs a read-only check and lets the user choose quit or back up and rebuild in the recovery window; update recovery keeps a half-downloaded file from becoming an installer — the `.part` file is streamed and hashed, renamed only after verification, and the manifest is kept on failure so a retry can run directly.
 
-Updates are first written to `RFM-Setup.exe.part` in a temp directory while hashing SHA-256 as they stream; cancelling, a size mismatch, a verification failure or a write failure deletes that file, and only a verified file is renamed to the installer. A failed download keeps the manifest in the error state, so a retry does not re-check the version; failures in the check, download and install stages are all logged as update_failed with stage and kind.
+In the implementation, startup performs a read-only inspection of the connection profiles and settings files (`src/launch.rs`, `src/ui/recovery.rs`). If either is corrupt, unreadable or of an unsupported version, the main window is not opened and no crash guard is spawned; instead a standalone recovery window lists the problem files and backup paths and offers only「退出程序」and「备份并重建」. Nothing is modified until the user confirms; confirming backs up the original files and starts with defaults, logging a config_recovered event with the backup path. Backup naming and directories are covered in [Data, config & credentials](/rfm/en/features/data/).
+
+Updates are first written to `RFM-Setup.exe.part` in a temp directory while hashing SHA-256 as they stream; cancelling, a size mismatch, a verification failure or a write failure deletes that file, and only a verified file is renamed to the installer. A failed download keeps the manifest in the error state, so a retry does not re-check the version; failures in the check, download and install stages are all logged as update_failed with stage and kind (`src/update/download.rs`).

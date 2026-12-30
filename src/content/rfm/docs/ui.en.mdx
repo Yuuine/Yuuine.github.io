@@ -3,11 +3,13 @@ title: UI & design system
 description: "GPUI rendering basics, RFM Light design tokens, components and icons, window structure, shortcuts and overlay order."
 ---
 
-RFM's UI is drawn natively by GPUI, with no WebView or Electron involved. The visual layer has a single light theme, RFM Light: its colors, radii and font families live in an embedded JSON file that is registered into GPUI Kit's global theme at startup, while the color and size constants used by custom-drawn views are collected in `src/ui/palette.rs`.
+RFM's UI is drawn natively by GPUI, with no WebView or Electron involved. The visual layer has a single light theme, RFM Light: its colors, radii and font families live in an embedded JSON file that is registered into GPUI Kit's global theme at startup, while the color and size constants used by custom-drawn views are collected in `src/ui/palette.rs`. The layout is fixed as a tab bar on top, a page area and a status bar at the bottom; overlays attach to the root element in a fixed order, and keyboard input is handled centrally on the root element.
 
 ## Rendering foundation [#rendering]
 
-`src/main.rs` opens the platform with `gpui_kit::application().with_assets(AppAssets)` and calls `open_window` to create the single root view `AppShell`. GPUI Kit 1.1.0 is the single entry point for GPUI 0.3.0; `gpui_kit::*` re-exports GPUI itself.
+The window goes from startup to first paint in three steps: register embedded assets and open the single root view, probe installed fonts and pre-seed the theme before GPUI initialises, and scale every text size in the views through 5 global font levels; the title bar and window controls are drawn by the app, and keyboard focus and external file drops attach to the root element.
+
+In the implementation (`src/main.rs`, `src/theme.rs`), `src/main.rs` opens the platform with `gpui_kit::application().with_assets(AppAssets)` and calls `open_window` to create the single root view `AppShell`. GPUI Kit 1.1.0 is the single entry point for GPUI 0.3.0; `gpui_kit::*` re-exports GPUI itself.
 
 The window uses client-side decorations (`TitleBar::window_options`): the title and the minimize, maximize and close buttons are drawn by the app as 32×32 buttons, with Windows keeping the native caption hit-test areas. The root element `rfm-root` owns `root_focus` and handles keyboard input and external file drops, and window corner radii come from `window_corner_radii`.
 
@@ -37,7 +39,9 @@ pub(crate) fn font_px(size: f32) -> Pixels {
 
 ## RFM Light design system [#tokens]
 
-Light only: the theme in `themes/rfm-light.json` is named `RFM Light` with `mode` set to `light`, and once registered it is applied through `Theme::update`; if loading fails, the app falls back to GPUI Kit's default light theme and sets fonts and radii explicitly. The theme row on the Settings → Appearance page is a read-only control fixed to Light. GPUI Kit components read colors from the global theme, while custom-drawn views use the constants in `palette.rs`.
+The visual layer has one light theme only: colors, radii and font families are written into an embedded JSON and registered as the global theme; GPUI Kit components read colors from the global theme, while custom-drawn views use the mirror constants in `palette.rs`; changing any color means changing both places.
+
+In the implementation, the theme in `themes/rfm-light.json` is named `RFM Light` with `mode` set to `light`, and once registered it is applied through `Theme::update`; if loading fails, the app falls back to GPUI Kit's default light theme and sets fonts and radii explicitly. The theme row on the Settings → Appearance page is a read-only control fixed to Light, and custom-drawn views use the constants in `src/ui/palette.rs` directly.
 
 | Token | Value | Role |
 | --- | --- | --- |
@@ -74,9 +78,9 @@ Radii and layout sizes are fixed logical pixels: the theme sets `radius` 6, `rad
 
 ## Component layer and icons [#components]
 
-GPUI Kit 1.1.0 bundles GPUI 0.3.0, gpui-base, gpui-component and the asset bundle behind one dependency.
+Controls are layered in three tiers: GPUI Kit supplies the window shell, inputs, icon set and theme; `src/ui/components/` and `widgets.rs` wrap internal controls such as buttons, switches and modal cards; and all icons are embedded as SVG and stacked by source.
 
-The UI capabilities RFM takes from it are `TitleBar` (window options and the tab-bar shell), `Input` and `InputState` (path input, filter box, inline rename, connection dialog), `Icon` / `IconName` (the default Lucide icon set) plus the 23 extra icons declared with `icon_assets!`, `Tooltip`, `Theme` and `ThemeRegistry`, and `window_corner_radii`; GPUI's own `uniform_list` backs the three virtual lists for files, transfers and logs.
+In the implementation, GPUI Kit 1.1.0 bundles GPUI 0.3.0, gpui-base, gpui-component and the asset bundle behind one dependency. The UI capabilities RFM takes from it are `TitleBar` (window options and the tab-bar shell), `Input` and `InputState` (path input, filter box, inline rename, connection dialog), `Icon` / `IconName` (the default Lucide icon set) plus the 23 extra icons declared with `icon_assets!`, `Tooltip`, `Theme` and `ThemeRegistry`, and `window_corner_radii`; GPUI's own `uniform_list` backs the three virtual lists for files, transfers and logs.
 
 On top of that sits the internal component layer in `src/ui/components/` and the primitives in `widgets.rs`:
 
@@ -88,21 +92,19 @@ On top of that sits the internal component layer in `src/ui/components/` and the
 | `badge.rs` / `card.rs` / `icon_tile.rs` | Status badge; white rounded card; settings-row icon tile |
 | `widgets.rs` | `spinning_icon` (0.9 s per turn, 30 fps cap), `checkbox` (13 px), `radio` (14 px), `dot`, `layered_glyph`, `app_icon_logo` |
 
-All icons are embedded as SVG and fall into four groups by source. Single-color icons come from GPUI Kit's Lucide set (plus the 23 extra icons).
-
-The dual-tone icons are 10 templates under `src/icons/`: the 5 linear toolbar glyphs at 20 px (upload file, upload folder, download, rename, delete) come from Tabler Icons, and the 5 small icons for paste, new and dropdown from Bootstrap Icons; each template uses `{main}` / `{accent}` placeholders and is split into two stacked layers at runtime, with normal, disabled and danger color variants.
+All icons are embedded as SVG and fall into four groups by source. Single-color icons come from GPUI Kit's Lucide set (plus the 23 extra icons). The dual-tone icons are 10 templates under `src/icons/`: the 5 linear toolbar glyphs at 20 px (upload file, upload folder, download, rename, delete) come from Tabler Icons, and the 5 small icons for paste, new and dropdown from Bootstrap Icons; each template uses `{main}` / `{accent}` placeholders and is split into two stacked layers at runtime, with normal, disabled and danger color variants.
 
 File and folder icons come from Material Icon Theme (61 icons: 44 file types and 17 category folders), split into one layer per color in original paint order and stacked; plain folders use the classic yellow open-folder icon from Fluent Emoji as two layers. The app icon is three stacked layers in blue, navy and white. All of these icon libraries are MIT-licensed.
 
 ## UI structure and interaction conventions [#interaction]
 
+The window is fixed as a tab bar on top plus a status bar at the bottom, with the middle dispatching on `Screen` to five pages; keyboard events are handled on the root element in a fixed priority order, overlays attach to the root element in a fixed order, modal dialogs block clicks behind them, and confirmation dialogs put default focus on the cancel side.
+
 ### Window structure [#layout]
 
-The window always has a tab bar on top and a status bar at the bottom; the area between dispatches on `Screen` to five pages: Home, Remote, RemotePending, Settings and WhatsNew. Home is the connection-card list.
+The page area dispatches on `Screen` to five pages: Home, Remote, RemotePending, Settings and WhatsNew, with Home as the connection-card list.
 
-Remote consists of a 48 px top bar (navigation buttons, breadcrumbs or path input, filter box, connection pill), a 208 px left navigation (home directory, root directory, paths pinned to quick access) and a white main area; the main area holds, in order, a 52 px toolbar, a 30 px header row and the `uniform_list` file list. Settings has its own 208 px category navigation.
-
-The status bar stays on every page; the bottom drawer (Transfer / Log pages) floats above it, and when open the status bar shifts up and doubles as the drawer header.
+Remote consists of a 48 px top bar (navigation buttons, breadcrumbs or path input, filter box, connection pill), a 208 px left navigation (home directory, root directory, paths pinned to quick access) and a white main area; the main area holds, in order, a 52 px toolbar, a 30 px header row and the `uniform_list` file list. Settings has its own 208 px category navigation. The status bar stays on every page; the bottom drawer (Transfer / Log pages) floats above it, and when open the status bar shifts up and doubles as the drawer header.
 
 ### Structure diagram [#diagram] [toc]
 

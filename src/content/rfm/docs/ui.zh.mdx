@@ -3,11 +3,13 @@ title: 界面与设计系统
 description: "GPUI 渲染基础、RFM Light 设计 token、组件与图标、窗口结构、快捷键与弹层顺序。"
 ---
 
-RFM 的界面由 GPUI 原生绘制，不经过 WebView 或 Electron。视觉层只有一套浅色主题 RFM Light，配色、圆角与字体族写在内嵌 JSON 中，启动时注册进 GPUI Kit 的全局主题；自绘视图的颜色与尺寸常量集中在 `src/ui/palette.rs`。
+RFM 的界面由 GPUI 原生绘制，不经过 WebView 或 Electron。视觉层只有一套浅色主题 RFM Light，配色、圆角与字体族写在内嵌 JSON 中，启动时注册进 GPUI Kit 的全局主题；自绘视图的颜色与尺寸常量集中在 `src/ui/palette.rs`。界面固定为顶行标签栏、页面区与底部状态栏，弹层按固定顺序挂在根元素上，键盘输入集中由根元素统一处理。
 
 ## 渲染基础 [#rendering]
 
-`src/main.rs` 用 `gpui_kit::application().with_assets(AppAssets)` 打开平台，再以 `open_window` 创建单个根视图 `AppShell`。GPUI Kit 1.1.0 是 GPUI 0.3.0 的统一入口，`gpui_kit::*` 重导出 GPUI 本身。
+窗口从启动到绘制分三步：注册内嵌资源并打开单个根视图，在 GPUI 初始化之前探测可用字体并预置主题，所有视图里的文字尺寸按 5 档字号比例统一缩放；标题栏与窗口控制按钮由应用自绘，键盘焦点和外部文件拖入统一挂在根元素上。
+
+具体实现上（`src/main.rs`、`src/theme.rs`），`src/main.rs` 用 `gpui_kit::application().with_assets(AppAssets)` 打开平台，再以 `open_window` 创建单个根视图 `AppShell`。GPUI Kit 1.1.0 是 GPUI 0.3.0 的统一入口，`gpui_kit::*` 重导出 GPUI 本身。
 
 窗口使用客户端标题栏（`TitleBar::window_options`）：标题与最小化、最大化、关闭按钮由应用自绘为 32×32 方钮，Windows 上保留原生 caption 命中区。根元素 `rfm-root` 持有 `root_focus`，统一处理键盘和外部文件拖入，四角圆角取自 `window_corner_radii`。
 
@@ -37,7 +39,9 @@ pub(crate) fn font_px(size: f32) -> Pixels {
 
 ## RFM Light 设计系统 [#tokens]
 
-只有浅色：`themes/rfm-light.json` 的主题名是 `RFM Light`，`mode` 为 `light`，注册成功后经 `Theme::update` 应用；加载失败时回退 GPUI Kit 默认浅色主题并显式设置字体与圆角。设置页「外观」的主题项是固定为「浅色」的只读控件。GPUI Kit 组件从全局主题读颜色，自绘视图直接使用 `palette.rs` 的常量。
+视觉层只有一套浅色主题：颜色、圆角与字体族写入内嵌 JSON 注册为全局主题，GPUI Kit 组件从全局主题取色，自绘视图用 `palette.rs` 的镜像常量；任何改色都要同时改两处。
+
+具体实现上，`themes/rfm-light.json` 的主题名是 `RFM Light`，`mode` 为 `light`，注册成功后经 `Theme::update` 应用；加载失败时回退 GPUI Kit 默认浅色主题并显式设置字体与圆角。设置页「外观」的主题项是固定为「浅色」的只读控件，自绘视图直接使用 `src/ui/palette.rs` 的常量。
 
 | Token | 色值 | 用途 |
 | --- | --- | --- |
@@ -74,9 +78,9 @@ pub(crate) fn font_px(size: f32) -> Pixels {
 
 ## 组件层与图标 [#components]
 
-GPUI Kit 1.1.0 以单个依赖组合 GPUI 0.3.0、gpui-base、gpui-component 与资源包。
+界面控件分三层：GPUI Kit 提供窗口外壳、输入框、图标集与主题等通用能力，`src/ui/components/` 与 `widgets.rs` 封装按钮、开关、弹窗卡片等内部控件，图标全部内嵌为 SVG 并按来源分层叠加。
 
-RFM 从它取用的界面能力有：`TitleBar`（窗口选项与标签栏外壳）、`Input` 与 `InputState`（地址栏、筛选框、行内重命名、连接对话框）、`Icon` / `IconName`（Lucide 默认图标集）及 `icon_assets!` 声明的 23 个追加图标、`Tooltip`、`Theme` 与 `ThemeRegistry`、`window_corner_radii`；GPUI 自身的 `uniform_list` 负责文件、传输、日志三处虚拟列表。
+具体实现上，GPUI Kit 1.1.0 以单个依赖组合 GPUI 0.3.0、gpui-base、gpui-component 与资源包。RFM 从它取用的界面能力有：`TitleBar`（窗口选项与标签栏外壳）、`Input` 与 `InputState`（地址栏、筛选框、行内重命名、连接对话框）、`Icon` / `IconName`（Lucide 默认图标集）及 `icon_assets!` 声明的 23 个追加图标、`Tooltip`、`Theme` 与 `ThemeRegistry`、`window_corner_radii`；GPUI 自身的 `uniform_list` 负责文件、传输、日志三处虚拟列表。
 
 在此之上是 `src/ui/components/` 内部组件层与 `widgets.rs` 原语：
 
@@ -88,21 +92,19 @@ RFM 从它取用的界面能力有：`TitleBar`（窗口选项与标签栏外壳
 | `badge.rs` / `card.rs` / `icon_tile.rs` | 状态徽章；白色圆角卡片；设置行图标块 |
 | `widgets.rs` | `spinning_icon`（0.9 s 一圈、上限 30 fps）、`checkbox`（13 px）、`radio`（14 px）、`dot`、`layered_glyph`、`app_icon_logo` |
 
-图标全部内嵌为 SVG，按来源分四类。单色图标取自 GPUI Kit 的 Lucide 集（另加 23 个追加图标）。
-
-双色图标是 `src/icons/` 下 10 个模板：工具栏 5 个 20 px 线性图标（上传文件、上传文件夹、下载、重命名、删除）取自 Tabler Icons，粘贴、新建与下拉的 5 个小图标取自 Bootstrap Icons；模板用 `{main}` / `{accent}` 占位，运行时拆成两层叠加，可切换正常、禁用、危险三种配色。
+图标全部内嵌为 SVG，按来源分四类。单色图标取自 GPUI Kit 的 Lucide 集（另加 23 个追加图标）。双色图标是 `src/icons/` 下 10 个模板：工具栏 5 个 20 px 线性图标（上传文件、上传文件夹、下载、重命名、删除）取自 Tabler Icons，粘贴、新建与下拉的 5 个小图标取自 Bootstrap Icons；模板用 `{main}` / `{accent}` 占位，运行时拆成两层叠加，可切换正常、禁用、危险三种配色。
 
 文件与文件夹图标来自 Material Icon Theme（61 个：44 个文件类型、17 个分类文件夹），按原始绘制顺序把每种颜色拆成一层再逐层叠加；普通文件夹用 Fluent Emoji 的传统黄色打开文件夹双层图标。应用图标为蓝、深蓝、白三层叠加。各图标库均为 MIT 许可。
 
 ## 界面结构与交互约定 [#interaction]
 
+窗口固定为顶行标签栏加底部状态栏，中间按 `Screen` 分发给五种页面；键盘事件集中在根元素按固定优先级处理，弹层按固定顺序挂到根元素上，模态弹窗拦截背后点击，确认类弹窗的默认焦点落在取消一侧。
+
 ### 窗口结构 [#layout]
 
-窗口固定为顶行标签栏加底部状态栏，中间按 `Screen` 分发五种页面：Home、Remote、RemotePending、Settings、WhatsNew。Home 是连接卡片列表。
+页面区按 `Screen` 分发五种页面：Home、Remote、RemotePending、Settings、WhatsNew，其中 Home 是连接卡片列表。
 
-Remote 由 48 px 顶栏（导航按钮、面包屑或地址栏、筛选框、连接胶囊）、208 px 左侧导航（主目录、根目录、固定到快捷访问的路径）和白色主区组成；主区依次是 52 px 工具栏、30 px 表头与 `uniform_list` 文件列表。Settings 自带 208 px 分类导航。
-
-状态栏在所有页面常驻；底部抽屉（传输 / 日志两页）浮在状态栏上方，打开时状态栏上移兼作抽屉头。
+Remote 由 48 px 顶栏（导航按钮、面包屑或地址栏、筛选框、连接胶囊）、208 px 左侧导航（主目录、根目录、固定到快捷访问的路径）和白色主区组成；主区依次是 52 px 工具栏、30 px 表头与 `uniform_list` 文件列表。Settings 自带 208 px 分类导航。状态栏在所有页面常驻；底部抽屉（传输 / 日志两页）浮在状态栏上方，打开时状态栏上移兼作抽屉头。
 
 ### 结构图 [#diagram] [toc]
 

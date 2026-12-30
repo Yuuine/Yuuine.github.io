@@ -3,9 +3,11 @@ title: Tech stack & single-crate layout
 description: "RFM’s dependency list, top-level module layers under src, startup sequence and platform targets."
 ---
 
-RFM is a single-crate Rust desktop program: its Cargo manifest defines one package `rfm` and one executable target `RFM.exe`, targeting Windows x64. The UI, SSH/SFTP engine, transfer and support modules all live as one set of top-level modules under `src/`, and the entry file `main.rs` handles argument parsing, config pre-checks, opening services and starting the window.
+RFM is a single-crate Rust desktop program: its Cargo manifest defines one package `rfm` and one executable target `RFM.exe`, targeting Windows x64. The UI, SSH/SFTP engine, transfer and support modules all live as one set of top-level modules under `src/`, layered by dependency; the entry file `main.rs` handles argument parsing, config pre-checks, opening services and starting the window.
 
 ## Dependencies & stack [#dependencies]
+
+Dependencies fall into seven areas by runtime role — UI, SSH/SFTP, async runtime, credentials, config and data, native integration, and build — each enabling only the features currently used; all but tokio are pinned to exact versions with `=`, and the toolchain and release optimisation flags are pinned as well.
 
 Package metadata lives in `Cargo.toml`:
 
@@ -23,7 +25,7 @@ name = "RFM"
 path = "src/main.rs"
 ```
 
-The toolchain is pinned to 1.100.1 (with rustfmt and clippy) by rust-toolchain.toml. Runtime dependencies by purpose are listed below; all but tokio are pinned to exact versions with `=`.
+In the implementation, the toolchain is pinned to 1.100.1 (with rustfmt and clippy) by rust-toolchain.toml. Runtime dependencies by purpose are listed below:
 
 | Area | Dependencies | Version & purpose |
 | --- | --- | --- |
@@ -35,11 +37,11 @@ The toolchain is pinned to 1.100.1 (with rustfmt and clippy) by rust-toolchain.t
 | Native integration | rfd, log, sha2 | 0.18.0 native file dialog, 0.4.35 library log bridge, 0.11.3 update verification |
 | Build | embed-resource | 3.0.12: `build.rs` embeds the icon resource |
 
-The release profile `[profile.release]` enables strip, thin LTO and sets codegen-units to 1; see [Build, release & updates](/rfm/en/features/build/) for artifacts and packaging.
+The release profile `[profile.release]` only adjusts three items: strip, thin LTO and codegen-units set to 1; see [Build, release & updates](/rfm/en/features/build/) for artifacts and packaging.
 
 ## Module layout of the single crate [#modules]
 
-The `mod` declarations at the top of `main.rs` list every top-level module. By dependency they fall into the entry, the UI layer, the engine layer and the support layer, plus two standalone modules: the crash guard and in-app update.
+Top-level modules are layered by dependency: the UI layer talks to the engine layer only through Command / Event, the engine layer references no UI types, the support layer is shared by both, and the crash guard and in-app update are two standalone modules. The `mod` declarations at the top of `main.rs` list every top-level module.
 
 ### Module layers diagram [#diagram] [toc]
 
@@ -75,7 +77,9 @@ The three engine modules ssh, sftp and transfer reference no UI types and talk t
 
 ## Entry point & startup order [#startup]
 
-`main` initialises arguments, paths, services and the window in a fixed order:
+Startup has two paths: when the guard arguments match, the process becomes the guard and waits for the main process to exit without loading GPUI; a normal launch runs argument parsing, path and config pre-check, opening services and log, spawning the guard and entering GPUI in a fixed order, and if the config pre-check finds problems the main window is not opened — a recovery window opens instead.
+
+In the implementation, `main` initialises in this order:
 
 1. Crash-guard branch: the guard arguments (`--crash-guard <pid>`) are parsed first; when they match, the process becomes the guard and waits for the main process to exit without loading GPUI or creating a window.
 2. Argument parsing: handles `--version`, `--help` and the automation options; the options are `--data-dir`, `--memory-credentials`, `--automation-scenario` and `--exit-after-ms`; invalid arguments exit with code 2.
@@ -99,8 +103,8 @@ fn main() {
 
 ## Platform & target [#platform]
 
-RFM targets Windows x64 only: the README lists Windows 10 1903+ / Windows 11 (x64), and the Cargo config adds `+crt-static` to `x86_64-pc-windows-msvc`.
+RFM targets Windows x64 only: the entry declares the GUI subsystem, links the CRT statically and embeds the icon resource, yielding a single-file exe with no same-directory DLLs; every Win32 integration point is isolated behind conditional compilation, with empty or equivalent fallbacks on non-Windows builds so tests compile elsewhere. The README lists Windows 10 1903+ / Windows 11 (x64), and the Cargo config adds `+crt-static` to `x86_64-pc-windows-msvc`.
 
 - Subsystem: the entry declares the GUI subsystem with `#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]`, so release and debug executables open no console; tests keep the console. For `--version` and `--help`, the output path first calls `AttachConsole` to attach to the parent console while leaving existing pipes or file handles untouched.
 - Icon resource: `build.rs` compiles the application icon resource with embed-resource, embedding it as resource ID 1 for GPUI's window-class icon.
-- Conditional compilation: `#[cfg(windows)]` and `#[cfg(target_os = "windows")]` are concentrated at Win32 integration points. The suspend/resume callback in `ssh/power.rs`, the WinHTTP transport in `update/http.rs`, Inno registry detection and elevated launch in `update/install.rs`, process-handle waiting in `crash_guard.rs`, and the window control area and natural sorting (`StrCmpLogicalW`) in `ui/` are all selected by conditional compilation; non-Windows branches provide empty or equivalent fallbacks so tests compile on other platforms.
+- Conditional compilation: `#[cfg(windows)]` and `#[cfg(target_os = "windows")]` are concentrated at Win32 integration points. The suspend/resume callback in `ssh/power.rs`, the WinHTTP transport in `update/http.rs`, Inno registry detection and elevated launch in `update/install.rs`, process-handle waiting in `crash_guard.rs`, and the window control area and natural sorting (`StrCmpLogicalW`) in `ui/` are all selected by conditional compilation.

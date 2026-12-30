@@ -7,9 +7,9 @@ RFM（Remote File Manager）是一个用 Rust 与 GPUI 编写的 Windows SSH/SFT
 
 ## 两个执行域 [#architecture]
 
-RFM 是单进程、单 crate 的桌面程序。窗口打开后，进程里只有 GPUI 主线程和一条名为 `rfm-ssh` 的后台线程，它是一个只开 1 个 worker 线程的 tokio 多线程运行时。每个标签在这条线程上有三个常驻任务：`SshService` 管理连接生命周期与认证，`FsService` 在控制通道上做目录浏览与文件操作，`TransferService` 在自己的传输通道上跑上传、下载队列；三者是任务，不是线程。
+RFM 是单进程、单 crate 的桌面程序，进程里只有两个执行域。窗口打开后，主线程是 GPUI 的渲染与事件循环；后台是一条名为 `rfm-ssh` 的线程，运行只开 1 个 worker 的 tokio 多线程运行时，承载全部 SSH/SFTP 工作。每个标签在这条线程上有三个常驻任务：`SshService` 管理连接生命周期与认证，`FsService` 在控制通道上做目录浏览与文件操作，`TransferService` 在自己的传输通道上跑上传、下载队列；三者是任务，不是线程。
 
-主进程打开服务后还会派生看守进程 `RFM.exe --crash-guard <pid>`：它不加载 GPUI，只阻塞等待主进程句柄，主进程以非零退出码（panic 钩子的 101 或硬崩溃的 NTSTATUS）退出时显示全窗口错误页。
+具体实现上，后台运行时是进程级单例（`src/ssh/service.rs`），首次创建 SSH 服务时初始化；三个服务分别定义在 `src/ssh/service.rs`、`src/sftp/service.rs` 与 `src/transfer/service.rs`，由界面外壳按标签创建。主进程打开服务后（`src/main.rs`）还会派生看守进程 `RFM.exe --crash-guard <pid>`（`src/crash_guard.rs`）：它不加载 GPUI，只阻塞等待主进程句柄，主进程以非零退出码（panic 钩子的 101 或硬崩溃的 NTSTATUS）退出时显示全窗口错误页。
 
 ### 架构图 [#diagram] [toc]
 
@@ -28,16 +28,16 @@ RFM 是单进程、单 crate 的桌面程序。窗口打开后，进程里只有
 
 ## 两个执行域怎样对话 [#messages]
 
-两个执行域之间只有两类消息。UI 线程从不等后台，后台也不直接改界面状态：
+两个执行域之间只有两类消息，UI 线程从不等后台，后台也不直接改界面状态：UI 把操作作为命令发进每个服务的无界通道后立即返回；后台把结果作为事件写回无界通道，由 UI 在定时轮询里取走并折叠进状态机。每个标签的三个服务各有一对命令与事件通道，事件只有「状态变化」一种形态，没有请求-响应式的返回值（需要返回值的唯一例外是传输通道的 SFTP 会话，走 oneshot 直接交给传输服务）。
 
 | 方向 | 消息 | 约定 |
 | --- | --- | --- |
 | UI → 后台 | `Command` | 在无界 channel 上非阻塞发送；UI 线程从不等后台 |
-| 后台 → UI | `Event` | GPUI 定时器每 25 ms 对每个标签调用 `try_recv_event()` 排空并折叠进状态机；后台标签的事件只更新自己的状态，不抢当前标签的焦点 |
+| 后台 → UI | `Event` | GPUI 定时器每 25 ms 对每个标签调用 `try_recv_event()` 排空并折叠进状态机（`src/app.rs` 的 `poll_engine`）；后台标签的事件只更新自己的状态，不抢当前标签的焦点 |
 
 ### 一次请求的往返 [#round-trip]
 
-一条连接从建立到传文件，消息大致这样走：
+一条连接从建立到传文件，UI 侧的动作都拆成「命令进队列、结果以事件回队列」两步：先发 `Connect` 并等待连接状态事件，再在同一连接上发 `OpenTransferSftp` 让 SSH 服务另开一条 SFTP 通道；之后浏览命令走控制通道，结果带 `request_id` 回到事件队列；上传走传输通道，进度以快照事件回传。
 
 <RfmDocsDiagram
   id="sequence"
@@ -54,7 +54,7 @@ RFM 是单进程、单 crate 的桌面程序。窗口打开后，进程里只有
 
 ### 独立传输通道 [#transfer-channel]
 
-连接认证完成后，UI 线程发 `Command::OpenTransferSftp`（超时 10 s）。SSH 服务在同一条已认证的连接上再打开一条 SFTP 通道，把 `RawSftpSession` 经 oneshot 直接交给传输服务——回值不走 Event 队列。浏览走控制通道、传输走独立通道，大文件读写不会挡住目录列表；传输进度以约 10 Hz 的快照随 25 ms 轮询取走。
+浏览与传输各用自己的 SFTP 通道：浏览走控制通道，上传下载走传输通道，大文件读写不会挡住目录列表。连接认证完成后，UI 线程发 `Command::OpenTransferSftp`（超时 10 s）；SSH 服务在同一条已认证的连接上再打开一条 SFTP 通道，把 `RawSftpSession` 经 oneshot 直接交给传输服务——回值不走 Event 队列。传输进度以约 10 Hz 的快照随 25 ms 轮询取走（`src/ssh/service.rs` 的 `OpenTransferSftp`、`src/transfer/service.rs` 的快照节流）。
 
 断线时通道随连接关闭，未完成的任务保留 `.rfmpart` 文件；重连成功后重新开一条传输通道并从断点续传。
 

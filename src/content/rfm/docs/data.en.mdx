@@ -1,11 +1,13 @@
 ---
 title: Data, config & credentials
-description: "Where RFM keeps local data, config file fields, atomic writes, and how credentials and host keys are stored."
+description: "The three local persistence locations, config file formats and sanitizing, atomic writes and startup backup/rebuild, plus how credentials and host keys are stored and confirmed."
 ---
 
-RFM keeps all local state in three places: configuration files and host keys under `%APPDATA%\RemoteFileManager`, logs under `%LOCALAPPDATA%\RemoteFileManager\logs`, and passwords and key passphrases in the Windows Credential Manager. No password, private-key passphrase or key material ever enters a JSON file; debug builds use the `RemoteFileManager-dev` directory and credential service name, isolated from an installed build.
+RFM keeps local state in three places by nature of the data: readable configuration and session state (JSON and host keys under `%APPDATA%\RemoteFileManager`), secrets (passwords and key passphrases in the Windows Credential Manager), and logs plus crash metadata (`%LOCALAPPDATA%\RemoteFileManager\logs`). No password, private-key passphrase or key material ever enters a file; configs and host keys are always written through a temp file plus atomic rename, and a corrupt or unsupported-version file is reported by a read-only check first, then backed up and rebuilt empty only after the user confirms.
 
 ## Where data lives [#locations]
+
+Each kind of data has a single location and a single writer: connection profiles and UI state go to JSON, host public keys to OpenSSH-compatible text, secrets to the system credential manager, and logs and crash metadata to their own local directory. Debug builds use the `RemoteFileManager-dev` directory and credential service name, invisible to an installed build's data.
 
 | Location | Contents | Written by |
 | --- | --- | --- |
@@ -16,7 +18,7 @@ RFM keeps all local state in three places: configuration files and host keys und
 | `%LOCALAPPDATA%\RemoteFileManager\logs\app.log` | Application log, rotated at 2 MiB, 3 files kept | App log |
 | `%LOCALAPPDATA%\RemoteFileManager\logs\crash.json` | Crash metadata written on panic | Panic hook |
 
-Directories resolve from `APPDATA` and `LOCALAPPDATA` and fall back to the AppData folder under the user profile when unset; the automation-only `--data-dir` flag and `RFM_DATA_DIR` variable redirect every file into one directory. When either JSON file is corrupt or has an unsupported version, a `.bak` copy is left in the same directory.
+In the implementation, directories resolve from `APPDATA` and `LOCALAPPDATA` and fall back to the AppData folder under the user profile when unset (`src/config/paths.rs`); the automation-only `--data-dir` flag and `RFM_DATA_DIR` variable redirect every file into one directory. When either JSON file is corrupt or has an unsupported version, a `.bak` copy is left in the same directory (timing and naming are covered in [Reading, backup and recovery](#persistence)).
 
 <RfmDocsCallout title="Secrets never enter the config files">
 
@@ -26,9 +28,11 @@ Passwords, key passphrases and key material exist only in the Windows Credential
 
 ## Configuration files [#config-files]
 
+Both configs are separate JSON documents, each carrying a format version and rewritten in full on every save; missing fields fall back to serde defaults, and every load and write is sanitized first: out-of-range numbers are clamped, and invalid or duplicate tab entries and non-absolute pinned paths are dropped. The stores live in `src/config/store.rs` and `src/config/settings.rs`.
+
 ### Connection profiles [#profiles]
 
-`profiles.json` is a single JSON document holding the format version and the profile array; each profile's `id` is a UUID v4 generated at creation and also serves as the credential account key.
+`profiles.json` holds the format version and the profile array; each profile's `id` is a UUID v4 generated at creation and also serves as the credential account key.
 
 ```rust title="src/config/store.rs"
 struct ProfilesFile {
@@ -61,9 +65,11 @@ The tab list stores the active index and an ordered entry list, each entry being
 
 ## Reading, backup and recovery [#persistence]
 
-Before the window exists, `startup_config_problems` runs a read-only check of both JSON files: a missing or valid file reports nothing; an unreadable file, a parse failure or a version other than 1 opens the standalone startup recovery window first, listing the problem files and the planned backup path (`<file>.bak`, or a timestamped name when that is taken). Nothing is touched at this point. Only after the user picks "Back up and rebuild" are the two stores opened: the bad file is renamed (or copied if renaming fails) to the backup, the store starts empty or with defaults, and a one-time notice is shown; quitting exits directly.
+Config writes replace the whole file atomically: a sibling `<name>.tmp` is written, flushed to disk, then renamed over the target, so at any moment the disk holds either the old file or the new one. At startup, if either JSON file is unreadable, fails to parse or is not version 1, the app does not overwrite it: a read-only check runs first and the user decides whether to rename the bad file to a backup and start with an empty list or defaults. At runtime, writes fall into three kinds: immediate with rollback on failure, clone-and-sanitize then write, and debounced writes.
 
-Both stores and the host-key file share atomic writes: a sibling `<name>.tmp` is written, flushed to disk, then renamed over the target; on failure the temp file is removed and the original stays intact.
+In the implementation, before the window exists `startup_config_problems` (`src/launch.rs`) runs a read-only check of both JSON files: a missing or valid file reports nothing; an unreadable file, a parse failure or a version other than 1 opens the standalone startup recovery window first, listing the problem files and the planned backup path (`<file>.bak`, or a timestamped name when that is taken). Nothing is touched at this point. Only after the user picks "Back up and rebuild" are the two stores opened: the bad file is renamed (or copied if renaming fails) to the backup, the store starts empty or with defaults, and a one-time notice is shown; quitting exits directly.
+
+Both stores and the host-key file share atomic writes:
 
 ```rust title="src/config/store.rs"
 let temp = temp_path(path);
@@ -84,16 +90,18 @@ Creating, editing, duplicating and deleting profiles and recording last-used tim
 
 ## Credentials and host keys [#secrets-hosts]
 
+Secrets and host trust data are stored separately: remembered passwords and key passphrases go only to the Windows Credential Manager under `<profile id>:kind` accounts; host public keys are kept by the app in its own `known_hosts` in the data directory, and a first connection or a changed key is written only after the user confirms, with no authentication data sent before that confirmation.
+
 ### Credentials [#credentials]
 
-Remembered passwords and key passphrases go through keyring into the Windows Credential Manager: the service name is `RemoteFileManager` in release builds and `RemoteFileManager-dev` in debug builds, and the account name is `<profile id>:password` or `<profile id>:passphrase`, at most two entries per profile. Reading a credential runs on a blocking background thread because the Windows Credential Manager can block.
+Remembered passwords and key passphrases go through keyring into the Windows Credential Manager (`src/credentials.rs`): the service name is `RemoteFileManager` in release builds and `RemoteFileManager-dev` in debug builds, and the account name is `<profile id>:password` or `<profile id>:passphrase`, at most two entries per profile. Reading a credential runs on a blocking background thread because the Windows Credential Manager can block.
 
 Sync rules depend on the auth method: if the matching "remember" flag is on and a non-empty value was typed, it is written; if on but left blank, the existing entry is kept; if off, the entry is deleted. Switching auth methods deletes the credential of the other kind; deleting a profile removes the profile first and then both credentials, reporting credential failures only as warnings; duplicating a profile copies no credentials.
 
-Secrets in memory are plain `String` values and the source uses no zeroize; `SecretInput`'s debug output prints `<redacted>`, credential errors carry no secret content, and the log never records secrets. Only the private-key path is stored; the key is read from that path and decrypted at connect time (see [Threading model & messaging](/rfm/en/features/threads/)).
+Secrets in memory are plain `String` values and the source uses no zeroize; `SecretInput`'s debug output prints `<redacted>` (`src/config/store.rs`), credential errors carry no secret content, and the log never records secrets. Only the private-key path is stored; the key is read from that path and decrypted at connect time (see [Threading model & messaging](/rfm/en/features/threads/)).
 
 ### Host keys [#host-keys]
 
-`known_hosts` is maintained by the app in its data directory and never reads or writes the user's `~/.ssh/known_hosts`. Lines use OpenSSH format: `host keytype base64` for port 22 and `[host]:port` for other ports; comments and blank lines are preserved on update. Lookup reuses russh's parser and returns match, unknown (no record) or changed (a record exists but does not match, including a different algorithm); a parse error refuses the connection.
+`known_hosts` is maintained by the app (`src/ssh/known_hosts.rs`) in its data directory and never reads or writes the user's `~/.ssh/known_hosts`. Lines use OpenSSH format: `host keytype base64` for port 22 and `[host]:port` for other ports; comments and blank lines are preserved on update. Lookup reuses russh's parser and returns match, unknown (no record) or changed (a record exists but does not match, including a different algorithm); a parse error refuses the connection.
 
 On unknown or changed, the handshake pauses in `WaitingHostKey` and the SSH service emits `HostKeyPrompt`; no password or private-key signature is sent before the user answers. The UI answers the most recent prompt with `Command::RespondHostKey(HostKeyDecision)`: for an unknown host only `TrustAndSave` continues and appends the key to the file, while `UpdateAndContinue` is treated as cancel; for a changed key only `UpdateAndContinue` continues and atomically replaces that host and port's entries (other hosts and comments preserved), while cancelling or `TrustAndSave` refuses the connection and leaves the file untouched. Default focus sits on the cancel side, and the update button on the changed-key prompt requires two clicks. First saves and replacements run their read-modify-write under a global write lock, and a failed write keeps the previous record.
