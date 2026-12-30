@@ -50,7 +50,6 @@ export default async function RfmDocsView({
       toc={toc.map((item) => ({
         id: item.url.replace(/^#/, ''),
         title: item.title,
-        depth: item.depth,
       }))}
     >
       <h1>{title}</h1>

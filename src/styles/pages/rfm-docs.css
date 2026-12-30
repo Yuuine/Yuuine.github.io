@@ -191,20 +191,29 @@ span.rfm-docs-nav__item.is-disabled {
 }
 
 .rfm-docs-toc a {
+  position: relative;
   display: block;
   padding: 5px 0 5px 14px;
-  border-left: 2px solid transparent;
   font-size: 13.5px;
   line-height: 1.5;
   color: var(--rd-ink-3);
   text-decoration: none;
-  transition: color 0.12s, border-color 0.12s;
+  transition: color 0.12s;
 }
 
-.rfm-docs-toc a.is-sub {
-  padding-left: 30px;
-  font-size: 13px;
-  color: var(--rd-ink-4);
+/* 当前项左侧的蓝色短竖条：3px 宽、14px 高，在行内垂直居中 */
+.rfm-docs-toc a::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--rd-blue);
+  opacity: 0;
+  transform: translateY(-50%) scaleY(0);
+  transition: opacity 0.12s, transform 0.12s;
 }
 
 .rfm-docs-toc a:hover {
@@ -214,7 +223,11 @@ span.rfm-docs-nav__item.is-disabled {
 .rfm-docs-toc a.is-active {
   color: var(--rd-ink);
   font-weight: 600;
-  border-left-color: var(--rd-ink);
+}
+
+.rfm-docs-toc a.is-active::before {
+  opacity: 1;
+  transform: translateY(-50%) scaleY(1);
 }
 
 /* ==========================================================================

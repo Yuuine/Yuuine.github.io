@@ -40,7 +40,7 @@ RFM 是站点里的独立产品介绍页，包含中英文首页和技术文档�
 
 ### 结构
 
-- 三栏：左侧章节导航（256px，吸顶不滚动，四组八章）、中间 markdown 渲染区（约 740px）、右侧本页目录（224px，吸顶不滚动，子锚点缩进）；≤1023 左侧导航收进顶栏开关的抽屉，≤1179 隐藏本页目录。排版参数与响应式细节见 `src/styles/pages/rfm-docs.css` 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+- 三栏：左侧章节导航（256px，吸顶不滚动，四组八章）、中间 markdown 渲染区（约 740px）、右侧本页目录（224px，吸顶不滚动，单层平铺、全部条目左对齐同级，当前项左侧为蓝色短竖条）；≤1023 左侧导航收进顶栏开关的抽屉，≤1179 隐藏本页目录。排版参数与响应式细节见 `src/styles/pages/rfm-docs.css` 与 [ARCHITECTURE](./ARCHITECTURE.md)。
 - 文档页正文是白色地板；页脚 `RfmFeaturesShell` 的 `<footer className="rfm-docs-footer">` 用站点浅灰底 `#f4f5f6` + 顶线，与正文区分。
 - 正文用 **Fumadocs** 内容层（`fumadocs-mdx` + `fumadocs-core`，没有装 fumadocs-ui）：
   - `source.config.ts`：全局 MDX 选项——rehype-code 用 Catppuccin Latte（浅 / 深同一套，`defaultColor: 'light'` 把颜色写进行内样式，`icon: false`）；`remarkStructureOptions: false`；追加 rehype 插件 `rehypeWrapTables` 把宽表格包进 `.rfm-docs-table-scroll` 横向滚动容器。
@@ -120,7 +120,7 @@ RFM 是站点里的独立产品介绍页，包含中英文首页和技术文档�
 | `RfmDocsView` | 服务端：取章节、加载 MDX 与 TOC、渲染 h1 与正文 |
 | `RfmDocsPage` | 客户端：`RfmFeaturesShell` + 三栏 + 目录滚动高亮 |
 | `RfmDocsNav` | 章节导航与窄屏抽屉（含顶栏菜单按钮 `RfmDocsMenuButton`） |
-| `RfmDocsToc` | 本页目录与滚动高亮（132px 阈值，触底高亮最后一项） |
+| `RfmDocsToc` | 本页目录与滚动高亮（单层平铺、左对齐；132px 阈值，触底高亮最后一项；当前项左侧蓝色短竖条） |
 | `RfmDocsEnhance` | 给代码块套容器、按 `pre[title]` 加标题栏、放复制按钮；拦截本页 `#` 锚点点击走 `scrollToAnchor.ts` 的缓动滚动 |
 | `RfmDocsDiagram` / `RfmDocsFigure` | 图的构建期内联 / 交互图框与放大查看 |
 | `RfmDocsCallout` | 提示块（圆角信息卡） |

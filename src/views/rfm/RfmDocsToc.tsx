@@ -7,13 +7,12 @@ export interface RfmDocsTocEntry {
   /** 标题锚点 id（Fumadocs 的 url 去掉开头的 #） */
   id: string;
   title: ReactNode;
-  /** 标题层级：2 为 h2，3 为 h3……；比最浅一级更深的项缩进显示 */
-  depth: number;
 }
 
 /**
- * 右侧「本页目录」：章节不多，整列吸顶不滚动；滚动时高亮当前所在的标题
- * （结构与样式参照 Bootstrap docs：激活项加粗并带 2px 墨色左边框，子项缩进）。
+ * 右侧「本页目录」：章节不多，整列吸顶不滚动；滚动时高亮当前所在的标题。
+ * 单层平铺：h2 与带 [toc] 的 h3 子锚点一律同一层级、左对齐，不缩进；
+ * 当前项加粗并在左侧显示一段蓝色短竖条（样式见 rfm-docs.css 的 .rfm-docs-toc）。
  */
 export default function RfmDocsToc({
   items,
@@ -25,7 +24,6 @@ export default function RfmDocsToc({
   const ids = items.map((item) => item.id);
   const key = ids.join(',');
   const [active, setActive] = useState(ids[0] ?? '');
-  const baseDepth = items.length > 0 ? Math.min(...items.map((item) => item.depth)) : 2;
 
   useEffect(() => {
     const list = key.split(',').filter(Boolean);
@@ -54,12 +52,11 @@ export default function RfmDocsToc({
 
   const link = (item: RfmDocsTocEntry) => {
     const on = active === item.id;
-    const sub = item.depth > baseDepth;
     return (
       <a
         key={item.id}
         href={`#${item.id}`}
-        className={`${sub ? 'is-sub' : ''}${on ? ' is-active' : ''}`.trim() || undefined}
+        className={on ? 'is-active' : undefined}
         aria-current={on ? 'location' : undefined}
       >
         {item.title}
