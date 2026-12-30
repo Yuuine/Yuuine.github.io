@@ -1,0 +1,297 @@
+/* ==========================================================================
+   RFM 统一顶栏 —— 悬浮玻璃条
+   首页 /rfm/、功能页 /rfm/features/ 以及之后的文档页共用（RfmTopbar）。
+   由各 RFM 路由的 layout 引入，不依赖 rfm.css 或 Tailwind。
+   页面底色不同时，可在页面样式里覆盖 --rt-page 与 --rt-focus。
+   ========================================================================== */
+
+.rfm-topbar {
+  --rt-page: #f4f5f6;
+  --rt-ink: #141414;
+  --rt-muted: #5a626c;
+  --rt-line: #e6e8ec;
+  --rt-line-2: #d5d9df;
+  --rt-focus: #0067c0;
+  --rt-h: 52px;
+  --rt-gap: 12px;
+  --rt-gutter: 16px;
+  --rt-font: var(--font-geist-sans), 'Segoe UI', 'Microsoft YaHei UI',
+    'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
+
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: calc(var(--rt-h) + var(--rt-gap));
+  padding: var(--rt-gap) var(--rt-gutter) 0;
+  font-family: var(--rt-font);
+  pointer-events: none;
+}
+
+/* 顶部留白用页面底色盖住，滚动的正文不会在胶囊上方露出半截文字 */
+.rfm-topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: var(--rt-gap);
+  background: var(--rt-page);
+}
+
+.rfm-topbar *,
+.rfm-topbar *::before,
+.rfm-topbar *::after {
+  box-sizing: border-box;
+}
+
+.rfm-topbar a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rfm-topbar a:focus-visible {
+  outline: 2px solid var(--rt-focus);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.rfm-topbar img {
+  display: block;
+  max-width: 100%;
+}
+
+.rfm-topbar__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 1400px;
+  height: var(--rt-h);
+  margin-inline: auto;
+  padding: 0 8px 0 14px;
+  border: 1px solid rgba(16, 19, 26, 0.08);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 1px 2px rgba(16, 19, 26, 0.05),
+    0 10px 24px -16px rgba(16, 19, 26, 0.28);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+  color: var(--rt-ink);
+  font-size: 13.5px;
+  line-height: 1.4;
+  pointer-events: auto;
+}
+
+/* ---- 品牌 ---------------------------------------------------------------- */
+
+.rfm-topbar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+  min-height: 44px;
+}
+
+.rfm-topbar__brand img {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.rfm-topbar__name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--rt-ink);
+}
+
+.rfm-topbar__sep {
+  width: 1px;
+  height: 14px;
+  margin-inline: 1px;
+  background: var(--rt-line-2);
+}
+
+.rfm-topbar__sub {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--rt-muted);
+  white-space: nowrap;
+}
+
+/* ---- 站内导航 ------------------------------------------------------------- */
+
+.rfm-topbar__nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+}
+
+.rfm-topbar__nav a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--rt-muted);
+  white-space: nowrap;
+  transition:
+    color 120ms,
+    background-color 120ms;
+}
+
+/* 视觉高度 36px，命中区域上下扩到 44px */
+.rfm-topbar__nav a::after,
+.rfm-topbar__ghost::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+.rfm-topbar__nav a:hover {
+  color: var(--rt-ink);
+  background: rgba(16, 19, 26, 0.045);
+}
+
+.rfm-topbar__nav a[aria-current='page'] {
+  color: var(--rt-ink);
+  font-weight: 600;
+  background: #ffffff;
+  box-shadow:
+    0 1px 2px rgba(16, 19, 26, 0.06),
+    0 0 0 1px var(--rt-line);
+}
+
+.rfm-topbar__nav svg {
+  flex: none;
+}
+
+/* ---- 右侧动作 ------------------------------------------------------------- */
+
+.rfm-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.rfm-topbar__ghost {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--rt-muted);
+  white-space: nowrap;
+  transition:
+    color 120ms,
+    background-color 120ms;
+}
+
+.rfm-topbar__ghost:hover {
+  color: var(--rt-ink);
+  background: rgba(16, 19, 26, 0.045);
+}
+
+.rfm-topbar__gh {
+  color: var(--rt-ink);
+}
+
+.rfm-topbar__gh svg {
+  flex: none;
+}
+
+/* ---- 响应式 --------------------------------------------------------------- */
+
+@media (max-width: 639px) {
+  .rfm-topbar {
+    --rt-gap: 10px;
+    --rt-gutter: 8px;
+  }
+
+  .rfm-topbar__inner {
+    gap: 6px;
+    padding: 0 6px 0 10px;
+  }
+
+  .rfm-topbar__sub,
+  .rfm-topbar__sep,
+  .rfm-topbar__nav a.rfm-topbar__ext,
+  .rfm-topbar__gh-label {
+    display: none;
+  }
+
+  .rfm-topbar__nav {
+    margin-left: 0;
+  }
+
+  .rfm-topbar__nav a {
+    padding: 0 9px;
+  }
+
+  .rfm-topbar__ghost {
+    padding: 0 8px;
+  }
+}
+
+/* ---- 偏好与兼容 ----------------------------------------------------------- */
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .rfm-topbar__inner {
+    background: #ffffff;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .rfm-topbar__inner {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: #ffffff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rfm-topbar *,
+  .rfm-topbar *::before,
+  .rfm-topbar *::after {
+    transition: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .rfm-topbar {
+    --rt-muted: #2a2f36;
+    --rt-line: #767676;
+    --rt-line-2: #767676;
+  }
+
+  .rfm-topbar__inner {
+    border-color: #767676;
+    background: #ffffff;
+  }
+}
+
+@media (forced-colors: active) {
+  .rfm-topbar__inner {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .rfm-topbar a:focus-visible {
+    outline-color: Highlight;
+  }
+}

@@ -1,0 +1,106 @@
+---
+title: Tech stack & single-crate layout
+description: "RFM’s dependency list, top-level module layers under src, startup sequence and platform targets."
+---
+
+RFM is a single-crate Rust desktop program: its Cargo manifest defines one package `rfm` and one executable target `RFM.exe`, targeting Windows x64. The UI, SSH/SFTP engine, transfer and support modules all live as one set of top-level modules under `src/`, and the entry file `main.rs` handles argument parsing, config pre-checks, opening services and starting the window.
+
+## Dependencies & stack [#dependencies]
+
+Package metadata lives in `Cargo.toml`:
+
+```toml title="Cargo.toml"
+[package]
+name = "rfm"
+version = "0.1.3"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "RFM"
+path = "src/main.rs"
+```
+
+The toolchain is pinned to 1.100.1 (with rustfmt and clippy) by rust-toolchain.toml. Runtime dependencies by purpose are listed below; all but tokio are pinned to exact versions with `=`.
+
+| Area | Dependencies | Version & purpose |
+| --- | --- | --- |
+| UI | GPUI, GPUI Kit | 0.3.0, 1.1.0: window, rendering, components and theme |
+| SSH/SFTP | russh, russh-sftp | 0.67.1, 4.0.0: `ring`, `flate2`, `key-rsa`, `key-ecdsa`, `key-encryption` |
+| Async runtime | tokio | 1.55: rt-multi-thread, macros, net, io-util, time, sync |
+| Credentials | keyring | 4.2.0: Windows Credential Manager |
+| Config & data | serde, serde_json, uuid, time | 1.0.230, 1.0.157, 1.30.0, 0.3.55 |
+| Native integration | rfd, log, sha2 | 0.18.0 native file dialog, 0.4.35 library log bridge, 0.11.3 update verification |
+| Build | embed-resource | 3.0.12: `build.rs` embeds the icon resource |
+
+The release profile `[profile.release]` enables strip, thin LTO and sets codegen-units to 1; see [Build, release & updates](/rfm/en/features/build/) for artifacts and packaging.
+
+## Module layout of the single crate [#modules]
+
+The `mod` declarations at the top of `main.rs` list every top-level module. By dependency they fall into the entry, the UI layer, the engine layer and the support layer, plus two standalone modules: the crash guard and in-app update.
+
+### Module layers diagram [#diagram] [toc]
+
+<RfmDocsDiagram
+  id="diagram"
+  src="/rfm/docs/stack.en.svg"
+  alt="Figure 1 · Crate modules and layers: entry main.rs; UI layer app.rs and ui/; engine layer ssh/, sftp/ and transfer/; support layer config/, credentials.rs, logging.rs and launch.rs; standalone crash_guard.rs and update/"
+  caption="Figure 1 · Crate modules and layers"
+/>
+
+| Module | Responsibility |
+| --- | --- |
+| `src/main.rs` | Entry point, CLI parsing, crash-guard mode, window startup |
+| `src/app.rs` | `AppShell` global state, multi-tab shell, event folding and root render |
+| `src/ui/` | GPUI views (home, remote, tabs, settings, overlays, recovery, crash, …), font scaling and `components/` controls |
+| `src/theme.rs` | RFM Light theme registration, font probing and font family switching |
+| `src/assets.rs`, `src/icons/` | Embedded SVG icons and asset loading |
+| `src/ssh/` | Connection lifecycle, auth, `known_hosts`, KeepAlive, auto-reconnect, power-resume probe |
+| `src/sftp/` | Directory browsing and file operations on the control channel |
+| `src/transfer/` | Per-tab transfer queues, upload/download pipeline, resume, conflicts and progress snapshots |
+| `src/config/` | Storage for `profiles.json` and `settings.json`, atomic writes and path resolution |
+| `src/credentials.rs` | Credential store trait with keyring and in-memory implementations |
+| `src/logging.rs` | Log file and rotation, in-memory console buffer, panic hook |
+| `src/crash_guard.rs` | Crash-guard argument parsing, waiting on the main process and crash reports |
+| `src/update/` | In-app update: manifest parsing, WinHTTP download, SHA-256 verification, installer launch |
+| `src/launch.rs` | Launch options, `AppPaths` and automation scenarios |
+
+<RfmDocsCallout title="The engine layer does not depend on the UI layer">
+
+The three engine modules ssh, sftp and transfer reference no UI types and talk to the UI shell only through the Command / Event queues (see [Design](/rfm/en/features/)); they can therefore be tested without loading GPUI.
+
+</RfmDocsCallout>
+
+## Entry point & startup order [#startup]
+
+`main` initialises arguments, paths, services and the window in a fixed order:
+
+1. Crash-guard branch: the guard arguments (`--crash-guard <pid>`) are parsed first; when they match, the process becomes the guard and waits for the main process to exit without loading GPUI or creating a window.
+2. Argument parsing: handles `--version`, `--help` and the automation options; the options are `--data-dir`, `--memory-credentials`, `--automation-scenario` and `--exit-after-ms`; invalid arguments exit with code 2.
+3. Paths and pre-check: `AppPaths::resolve` resolves the data paths; the startup pre-check read-only inspects `profiles.json` and `settings.json`, leaving corrupt files to the recovery window until the user confirms.
+4. Opening services: `AppServices::open` creates the credential store, config stores and log, installs the panic hook and library log bridge, and builds the SSH service config and settings store.
+5. Spawning the guard: after services open, `spawn_guard_logged` starts the guard process with a hidden window.
+6. Entering GPUI: inside the run callback of `gpui_kit::application()`, `init_gpui` probes fonts, pre-seeds the theme and applies RFM Light; then the main window or the recovery window opens.
+
+```rust title="src/main.rs"
+fn main() {
+    let raw_args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    match crash_guard::parse_guard_args(raw_args.clone()) {
+        Ok(Some(invocation)) => {
+            run_crash_guard(invocation);
+            return;
+        }
+        Ok(None) => {}
+```
+
+`AppShell` reads the font level and font families from settings on creation, starts the foreground poll task that runs every 25 ms, and restores the saved tabs according to settings. Each tab constructs its own `SshService`, `FsService` and `TransferService`; see [Threading model & messaging](/rfm/en/features/threads/) for how events are folded.
+
+## Platform & target [#platform]
+
+RFM targets Windows x64 only: the README lists Windows 10 1903+ / Windows 11 (x64), and the Cargo config adds `+crt-static` to `x86_64-pc-windows-msvc`.
+
+- Subsystem: the entry declares the GUI subsystem with `#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]`, so release and debug executables open no console; tests keep the console. For `--version` and `--help`, the output path first calls `AttachConsole` to attach to the parent console while leaving existing pipes or file handles untouched.
+- Icon resource: `build.rs` compiles the application icon resource with embed-resource, embedding it as resource ID 1 for GPUI's window-class icon.
+- Conditional compilation: `#[cfg(windows)]` and `#[cfg(target_os = "windows")]` are concentrated at Win32 integration points. The suspend/resume callback in `ssh/power.rs`, the WinHTTP transport in `update/http.rs`, Inno registry detection and elevated launch in `update/install.rs`, process-handle waiting in `crash_guard.rs`, and the window control area and natural sorting (`StrCmpLogicalW`) in `ui/` are all selected by conditional compilation; non-Windows branches provide empty or equivalent fallbacks so tests compile on other platforms.

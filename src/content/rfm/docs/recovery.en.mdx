@@ -1,0 +1,85 @@
+---
+title: Logging, crash guard & recovery
+description: "Log file format, crash guard exit-code rules and error page, SSH reconnect, and recovery on startup and update."
+---
+
+RFM has three recovery paths: logging writes runtime events line by line to a file, the crash guard shows a full-window error page when the main process exits non-zero, and the SSH service reconnects and restores the session after a drop or a system wake. This chapter covers the on-disk format, decision rules and recovery steps of each path.
+
+## Logging [#logging]
+
+The application log is written to `%LOCALAPPDATA%\RemoteFileManager\logs\app.log`; an automation launch can redirect the whole data directory elsewhere, in which case the log becomes logs/app.log under that directory. Each entry is appended as one line made of a UTC timestamp, level, module and message:
+
+```rust title="src/logging.rs"
+let line = format!(
+    "{} [{}] [{}] {}\n",
+    format_rfc3339(time_secs),
+    level.as_str(),
+    sanitize(module),
+    sanitize(message),
+);
+```
+
+Levels are ERROR, WARN, INFO and DEBUG; by default only the app's INFO and above are kept. russh and russh_sftp library logs are bridged into the same file through the log crate, never the in-app console, and only WARN/ERROR are kept by default. With `RFM_LOG=debug` both app and library logs relax to DEBUG; third-party TRACE is never written. Every event also enters a 500-entry in-memory ring buffer that feeds the log console in the status bar.
+
+Rotation is checked before each write: once the current file reaches 2 MiB the oldest history file is deleted, the remaining history files shift by one, and the current file is renamed to the first history slot; the disk always holds the current file plus 3 history files. Failed renames are ignored and later lines keep going to the current file.
+
+<RfmDocsCallout title="No secrets in the log">
+
+Callers pass only event names and fields — never passwords, passphrases, private key material, file contents or tokens; line breaks inside a message are replaced with spaces so one event stays one line. A failed write returns an error and never panics or blocks the UI.
+
+</RfmDocsCallout>
+
+### Representative events [#events]
+
+Application messages share one structured text form, `event=<名称> key=value …`; values containing whitespace, quotes, equals signs or backslashes are double-quoted and escaped. Grouped by module, the ones that matter when diagnosing are:
+
+| Module | Events | Recorded content |
+| --- | --- | --- |
+| `connect` | connecting, connected, disconnected | Connection lifecycle; disconnect reasons such as user_requested, keepalive_timeout, transport_error |
+| `connect` | reconnect_started, reconnect_attempt, reconnect_failed, reconnect_wait, reconnect_stopped, reconnected, wake_probe | Reconnect phases (attempt, failures, delay_ms, stage, kind) and the wake probe result |
+| `transfer` | transfer_queued, transfer_failed, transfer_waiting_reconnect, transfer_resumed | Task id, failure stage and kind, resume offset (offset field) |
+| `fs` | list_dir, folder_created, file_created, renamed, deleted, op_failed | Remote file operations and failures |
+| `app` / `config` / `update` / `panic` | app_started, config_recovered, update_failed, panic | Version, recovered config and backup path, update failure stage and kind, panic location and backtrace |
+
+## Crash guard [#crash-guard]
+
+After opening its services the main process spawns `RFM.exe --crash-guard <pid>`, passing its own process id and original arguments; the child starts with CREATE_NO_WINDOW and all standard streams nulled. A failed spawn only writes a crash_guard_spawn_failed warning to the log and does not affect the main flow.
+
+Once the guard recognises that argument it only waits: it does not initialise GPUI, opens the main process handle with OpenProcess and blocks indefinitely in WaitForSingleObject; if the process cannot be opened it exits silently.
+
+| Main process exit | Exit code | Crash guard behaviour |
+| --- | --- | --- |
+| Normal exit | 0 | Exits silently, no window |
+| panic | 101 (panic hook exits directly) | Reads crash.json, error type「意外错误（UNEXPECTED_ERROR）」in the page |
+| Hard crash | NTSTATUS, e.g. 0xC0000005 | No matching metadata, error type「进程异常退出（退出码 0x…）」 |
+
+A process-wide panic hook is installed once when services open. It records the thread name, source location, message and a forced backtrace, appends one [ERROR] [panic] event without blocking (skipped if the file lock is held), atomically writes `crash.json` next to the log (process id, kind panic, occurrence time, log path), then exits with 101; a panic inside the hook also exits 101 directly. Opening the services also deletes stale metadata whose process id does not match, so an old crash is never attributed to a new session.
+
+When the main process exits non-zero the guard builds a crash report: if the metadata's process id matches and its kind is panic, the error type is「意外错误（UNEXPECTED_ERROR）」and the time and log path come from the metadata; otherwise it falls back to the exit code and the current time. Exit codes above 0xFFFF or with the top bit set are shown as eight hex digits, anything else in decimal. The metadata is deleted after being read.
+
+The error page is a single card in the guard's own window: the title「程序遇到意外错误」and a note that transfers in progress have stopped and must be restarted; an info card lists the error type, occurrence time and log file (user-directory prefixes in the path are abbreviated); a footer states that saved connection profiles and settings are unaffected and transfers do not resume automatically. Four buttons: open the log folder, copy error info (three lines: error type, time, log file), quit, and restart — restart re-launches the main process with the forwarded original arguments and then the guard exits.
+
+### Exit flow [#flow] [toc]
+
+<RfmDocsDiagram
+  id="flow"
+  src="/rfm/docs/recovery.en.svg"
+  alt="Figure 1 · How the crash guard classifies the main process exit and shows the error page"
+  caption="Figure 1 · How the crash guard classifies the main process exit and shows the error page"
+/>
+
+## Connection recovery [#reconnect]
+
+KeepAlive uses a 10 s interval and at most 2 unanswered probes, sets no idle timeout, and disables Nagle on the connection. After roughly 30 s (3 intervals) without data from the server, the session ends with KeepAliveTimeout; the disconnect reason is normalised to a label such as user_requested, keepalive_timeout or transport_error and written to the log.
+
+Automatic reconnect is on by default and triggers only on unexpected drops: a server-initiated disconnect, a KeepAlive timeout or a transport error. The engine starts attempt 1 immediately; after failures it backs off at 0.5 s, 1 s, 2 s, 5 s and 10 s, then repeats 10 s. Timeouts, connection refused, host unreachable, DNS failure, transport errors and SFTP unavailable are retryable; authentication, key, credential and host-key errors are terminal and stop the reconnect with a reported failure. A user disconnect or a new connection cancels the reconnect, and during a wait the user can retry now to skip the backoff. While reconnecting the UI keeps the remote snapshot and shows a reconnecting state until the attempt succeeds or fails.
+
+The process registers for Windows suspend/resume notifications. When the SSH service has an active session and receives a resume event, it probes the SFTP session with `canonicalize(".")` under a 3 s timeout and logs wake_probe as ok or failed. A failed probe ends the session with「系统唤醒后连接已失效」and enters automatic reconnect; if registration fails, KeepAlive still detects dead connections.
+
+After a successful reconnect, the UI sends a new open-transfer-channel command (10 s timeout) to obtain a fresh SFTP channel, re-attaches the control session to the new connection and re-lists the current directory, preserving sort, filter, selection and scroll position; transfer tasks parked in WaitingReconnect resume from their `.rfmpart` offset once the new channel is ready, logging transfer_resumed. See [Threading model & messaging](/rfm/en/features/threads/) for the message round trip and [Transfers & resume](/rfm/en/features/transfers/) for resume details.
+
+## Startup and update recovery [#startup-update]
+
+Startup performs a read-only inspection of the connection profiles and settings files. If either is corrupt, unreadable or of an unsupported version, the main window is not opened and no crash guard is spawned; instead a standalone recovery window lists the problem files and backup paths and offers only「退出程序」and「备份并重建」. Nothing is modified until the user confirms; confirming backs up the original files and starts with defaults, logging a config_recovered event with the backup path. Backup naming and directories are covered in [Data, config & credentials](/rfm/en/features/data/).
+
+Updates are first written to `RFM-Setup.exe.part` in a temp directory while hashing SHA-256 as they stream; cancelling, a size mismatch, a verification failure or a write failure deletes that file, and only a verified file is renamed to the installer. A failed download keeps the manifest in the error state, so a retry does not re-check the version; failures in the check, download and install stages are all logged as update_failed with stage and kind.

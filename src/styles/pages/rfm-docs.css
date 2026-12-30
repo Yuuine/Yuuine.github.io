@@ -1,0 +1,1089 @@
+/* ==========================================================================
+   RFM 技术文档页（/rfm/features/、/rfm/en/features/）
+   仅由 features 路由的 layout 引入（在 rfm-topbar.css 之后）。
+   - 顶栏复用悬浮玻璃条（RfmTopbar / rfm-topbar.css），文档页把顶部留白染成白底
+   - 三栏：左侧章节导航（不滚动）· 中间 markdown 渲染区 · 右侧本页目录（不滚动）
+   - 单一白底地板，无分栏底色与分界线；≤1023 左侧导航收进抽屉
+   样式原型见 mockup，落地的类名统一用 rfm-docs- 前缀。
+   ========================================================================== */
+
+.rfm-docs-shell {
+  --rd-bg: #ffffff;
+  --rd-ink: #141414;
+  --rd-ink-2: #2a2f36;
+  --rd-ink-3: #5a626c;
+  --rd-ink-4: #7b8492;
+  --rd-line: #e6e8ec;
+  --rd-line-2: #d5d9df;
+  --rd-pill: #f1f3f5;
+  --rd-soft: #f7f8fa;
+  --rd-blue: #2456ff;
+  --rd-blue-2: #1740d6;
+  --rd-focus: #2456ff;
+  --rd-topbar: 64px;
+  --rd-sans: var(--font-geist-sans), "Geist", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
+    "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --rd-mono: var(--font-geist-mono), "Geist Mono", "Cascadia Mono", Consolas, "SFMono-Regular",
+    ui-monospace, monospace;
+
+  background: var(--rd-bg);
+  color: var(--rd-ink-2);
+  font-family: var(--rd-sans);
+  font-size: 15px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 文档页是白底地板：顶栏上方那条留白也染成白色（顶栏自身带 --rt-page 令牌） */
+.rfm-docs-shell .rfm-topbar {
+  --rt-page: #ffffff;
+}
+
+/* 正文锚点定位：顶栏 64px + 一段留白（unlayered 规则优先于 Tailwind base 的 scroll-padding-top） */
+html {
+  scroll-padding-top: 92px;
+}
+
+.rfm-docs-shell ::selection {
+  background: #cfdcff;
+  color: #0d1120;
+}
+
+.rfm-docs-shell :focus-visible {
+  outline: 2px solid var(--rd-focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* 文档页页脚：正文是白色地板，页脚换成站点浅灰底（与首页灰底白页脚相反）+ 顶线，和正文区分开 */
+.rfm-docs-footer {
+  border-top: 1px solid var(--rd-line);
+  background: #f4f5f6;
+}
+
+/* ---------- 三栏布局（同一白底，无分栏底色） ---------- */
+.rfm-docs {
+  display: grid;
+  grid-template-columns: 256px minmax(0, 740px) 224px;
+  justify-content: center;
+  column-gap: 56px;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 0 36px 96px;
+  align-items: start;
+}
+
+.rfm-docs__sidebar,
+.rfm-docs__toc {
+  position: sticky;
+  top: calc(var(--rd-topbar) + 16px);
+  align-self: start;
+  padding-top: 34px;
+}
+
+.rfm-docs__main {
+  min-width: 0;
+  padding-top: 36px;
+}
+
+.rfm-docs__toc {
+  padding-top: 44px;
+}
+
+/* ---------- 左侧章节导航（组 → 章；栏目不多，不滚动） ---------- */
+.rfm-docs-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.rfm-docs-nav__group {
+  display: flex;
+  flex-direction: column;
+}
+
+.rfm-docs-nav__item {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 450;
+  line-height: 1.4;
+  color: var(--rd-ink-3);
+  text-decoration: none;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+a.rfm-docs-nav__item:hover {
+  color: var(--rd-ink);
+  background: rgba(16, 19, 26, 0.04);
+}
+
+a.rfm-docs-nav__item.is-active {
+  color: var(--rd-ink);
+  font-weight: 600;
+  background: var(--rd-pill);
+}
+
+span.rfm-docs-nav__item.is-disabled {
+  color: var(--rd-ink-4);
+  cursor: default;
+}
+
+/* ---------- 顶栏里的抽屉开关（只在 ≤1023 出现） ---------- */
+.rfm-docs-menu-btn {
+  position: relative;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rd-ink-2);
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.rfm-docs-menu-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+.rfm-docs-menu-btn:hover {
+  background: rgba(16, 19, 26, 0.045);
+  color: var(--rd-ink);
+}
+
+.rfm-docs-menu-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rfm-docs-drawer-head {
+  display: none;
+}
+
+.rfm-docs-overlay {
+  display: none;
+}
+
+/* ---------- 右侧本页目录（不滚动） ---------- */
+.rfm-docs-toc {
+  display: flex;
+  flex-direction: column;
+}
+
+.rfm-docs-toc a {
+  display: block;
+  padding: 5px 0 5px 14px;
+  border-left: 2px solid transparent;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--rd-ink-3);
+  text-decoration: none;
+  transition: color 0.12s, border-color 0.12s;
+}
+
+.rfm-docs-toc a.is-sub {
+  padding-left: 30px;
+  font-size: 13px;
+  color: var(--rd-ink-4);
+}
+
+.rfm-docs-toc a:hover {
+  color: var(--rd-ink);
+}
+
+.rfm-docs-toc a.is-active {
+  color: var(--rd-ink);
+  font-weight: 600;
+  border-left-color: var(--rd-ink);
+}
+
+/* ==========================================================================
+   正文：markdown 渲染区
+   ========================================================================== */
+.rfm-docs .md {
+  max-width: 740px;
+  margin: 0 auto;
+}
+
+.rfm-docs .md h1 {
+  margin: 0 0 14px;
+  font-size: 44px;
+  line-height: 1.14;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  color: var(--rd-ink);
+}
+
+.rfm-docs .md h2 {
+  margin: 56px 0 16px;
+  font-size: 27px;
+  line-height: 1.24;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--rd-ink);
+}
+
+.rfm-docs .md h3 {
+  margin: 38px 0 12px;
+  font-size: 19px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--rd-ink);
+}
+
+.rfm-docs .md h4 {
+  margin: 24px 0 8px;
+  font-size: 15.5px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--rd-ink);
+}
+
+.rfm-docs .md p {
+  margin: 0 0 22px;
+  font-size: 16.5px;
+  line-height: 1.85;
+  color: var(--rd-ink-2);
+}
+
+/* 首段（h1 之后的那段导语） */
+.rfm-docs .md h1 + p {
+  margin-bottom: 30px;
+  font-size: 18px;
+  line-height: 1.75;
+  color: var(--rd-ink-3);
+}
+
+.rfm-docs .md a {
+  color: var(--rd-blue-2);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: rgba(36, 86, 255, 0.35);
+  text-underline-offset: 3px;
+}
+
+.rfm-docs .md a:hover {
+  color: var(--rd-blue);
+  text-decoration-color: currentColor;
+}
+
+.rfm-docs .md strong {
+  color: var(--rd-ink);
+  font-weight: 600;
+}
+
+.rfm-docs .md ul,
+.rfm-docs .md ol {
+  margin: 0 0 22px;
+  padding-left: 22px;
+  list-style: disc;
+}
+
+.rfm-docs .md ol {
+  list-style: decimal;
+}
+
+.rfm-docs .md li {
+  margin: 8px 0;
+  font-size: 16.5px;
+  line-height: 1.8;
+  color: var(--rd-ink-2);
+}
+
+.rfm-docs .md li::marker {
+  color: var(--rd-ink-4);
+}
+
+.rfm-docs .md li > p {
+  margin: 0;
+}
+
+/* 行内代码：只保留浅底色，不加边框，避免中文句子被切成太多小块 */
+.rfm-docs .md :not(pre) > code {
+  font-family: var(--rd-mono);
+  font-size: 0.86em;
+  color: #1b2436;
+  background: #f1f3f6;
+  padding: 1px 5px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+.rfm-docs .md blockquote {
+  margin: 18px 0;
+  padding: 2px 0 2px 16px;
+  border-left: 3px solid var(--rd-line-2);
+  color: var(--rd-ink-3);
+}
+
+.rfm-docs .md hr {
+  margin: 32px 0;
+  border: 0;
+  border-top: 1px solid var(--rd-line);
+}
+
+/* 表格：外层 .rfm-docs-table-scroll 负责横向滚动与圆角外框（source.config.ts 的 rehypeWrapTables） */
+.rfm-docs-table-scroll {
+  margin: 20px 0 24px;
+  overflow-x: auto;
+  border: 1px solid var(--rd-line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.rfm-docs .md table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+
+.rfm-docs .md th,
+.rfm-docs .md td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--rd-line);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.65;
+}
+
+.rfm-docs .md th {
+  background: var(--rd-soft);
+  border-bottom-color: var(--rd-line-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rd-ink-3);
+  white-space: nowrap;
+}
+
+/* 表格里首列与行内代码保持单行：否则「UI → 后台」「Command」会被挤成两截 */
+.rfm-docs .md th:first-child,
+.rfm-docs .md td:first-child {
+  white-space: nowrap;
+}
+
+.rfm-docs .md td code,
+.rfm-docs .md th code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.rfm-docs .md tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rfm-docs .md img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+/* 代码块（Fumadocs rehype-code，浅色用 Catppuccin Latte；外层 .rfm-docs-code 由 RfmDocsEnhance 包上并放复制按钮） */
+.rfm-docs .md pre {
+  margin: 0 0 22px;
+  padding: 14px 16px;
+  border: 1px solid var(--rd-line);
+  border-radius: 10px;
+  background: #fbfbfc !important;
+  overflow-x: auto;
+  font-family: var(--rd-mono);
+  font-size: 13.5px;
+  line-height: 1.7;
+  tab-size: 4;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rfm-docs .md pre code {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  white-space: pre;
+}
+
+.rfm-docs-code {
+  position: relative;
+  margin: 0 0 22px;
+}
+
+.rfm-docs-code pre {
+  margin: 0;
+}
+
+/* 带 title 的代码块：顶部文件名栏（由 RfmDocsEnhance 生成） */
+.rfm-docs-code__bar {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 44px 6px 14px;
+  border: 1px solid var(--rd-line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--rd-soft);
+  font-family: var(--rd-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--rd-ink-3);
+}
+
+.rfm-docs-code.has-bar pre {
+  border-radius: 0 0 10px 10px;
+}
+
+.rfm-docs-code.has-bar .rfm-docs-copy {
+  top: 3px;
+  right: 4px;
+  border-color: transparent;
+  background: transparent;
+}
+
+/* 代码块里用 [!code highlight] / [!code ++] / [!code --] 标注的行 */
+.rfm-docs .md pre .line.highlighted {
+  display: inline-block;
+  width: 100%;
+  margin: 0 -16px;
+  padding: 0 16px;
+  background: rgba(36, 86, 255, 0.08);
+  box-shadow: inset 3px 0 0 var(--rd-blue-2);
+}
+
+.rfm-docs .md pre .line.diff.add {
+  display: inline-block;
+  width: 100%;
+  margin: 0 -16px;
+  padding: 0 16px;
+  background: rgba(14, 122, 74, 0.1);
+  box-shadow: inset 3px 0 0 #0e7a4a;
+}
+
+.rfm-docs .md pre .line.diff.remove {
+  display: inline-block;
+  width: 100%;
+  margin: 0 -16px;
+  padding: 0 16px;
+  background: rgba(200, 60, 60, 0.09);
+  box-shadow: inset 3px 0 0 #c43c3c;
+}
+
+.rfm-docs-copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--rd-line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--rd-ink-3);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, color 0.12s, background-color 0.12s;
+}
+
+.rfm-docs-code:hover .rfm-docs-copy,
+.rfm-docs-copy:focus-visible,
+.rfm-docs-copy.is-copied {
+  opacity: 1;
+}
+
+.rfm-docs-copy:hover {
+  color: var(--rd-ink);
+  background: #fff;
+}
+
+.rfm-docs-copy.is-copied {
+  color: #0e7a4a;
+}
+
+.rfm-docs-copy svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 图框与放大查看（RfmDocsFigure）：draw.io 导出的内联 SVG + 图注；宽屏时比正文列略宽，保证图内文字可读 */
+.rfm-docs-figure {
+  margin: 24px 0 28px;
+  padding: 0;
+}
+
+@media (min-width: 1180px) {
+  .rfm-docs-figure {
+    margin-left: -20px;
+    margin-right: -20px;
+  }
+}
+
+.rfm-docs-figure__canvas svg,
+.rfm-docs-figure__canvas img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rd-line);
+  border-radius: 12px;
+  background: #fff;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+/* 正文里的图是一个铺满图框的按钮（放大镜光标），点击打开放大查看 */
+.rfm-docs .md .rfm-docs-figure__trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rfm-docs .md .rfm-docs-figure__trigger:focus-visible {
+  outline: 2px solid var(--rd-focus);
+  outline-offset: 3px;
+  border-radius: 14px;
+}
+
+.rfm-docs .md .rfm-docs-figure__canvas {
+  display: block;
+  width: 100%;
+}
+
+.rfm-docs .md .rfm-docs-figure__trigger:hover .rfm-docs-figure__canvas svg,
+.rfm-docs .md .rfm-docs-figure__trigger:focus-visible .rfm-docs-figure__canvas svg {
+  border-color: var(--rd-line-2);
+  box-shadow: 0 8px 24px -14px rgba(13, 17, 32, 0.3);
+}
+
+/* 右上角「点击放大」角标：悬停 / 聚焦时出现，触屏设备常显 */
+.rfm-docs .md .rfm-docs-figure__hint {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px 0 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 0 0 1px rgba(13, 17, 32, 0.08),
+    0 4px 12px -4px rgba(13, 17, 32, 0.24);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--rd-ink-3);
+  opacity: 0;
+  transform: translateY(-2px);
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.rfm-docs .md .rfm-docs-figure__hint svg {
+  display: block;
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+.rfm-docs .md .rfm-docs-figure__trigger:hover .rfm-docs-figure__hint,
+.rfm-docs .md .rfm-docs-figure__trigger:focus-visible .rfm-docs-figure__hint {
+  opacity: 1;
+  transform: none;
+}
+
+@media (hover: none) {
+  .rfm-docs .md .rfm-docs-figure__hint {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rfm-docs-figure figcaption {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--rd-ink-4);
+  text-align: center;
+}
+
+/* ---------- 图的全屏放大查看（RfmDocsFigure 的灯箱，Portal 到 body） ----------
+   浮层不在 .rfm-docs-shell 里，拿不到 --rd-* 变量，颜色直接写在这里。
+   视口全屏裁切（overflow: hidden），图用 transform 缩放 / 平移，避免滚动条跳动。 */
+.rfm-docs-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(12, 16, 24, 0.8);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+}
+
+.rfm-docs-zoom__caption {
+  position: absolute;
+  top: 22px;
+  left: 24px;
+  right: 76px;
+  z-index: 2;
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.86);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.rfm-docs-zoom__close {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.rfm-docs-zoom__close:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.rfm-docs-zoom__close:focus-visible,
+.rfm-docs-zoom__bar button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.rfm-docs-zoom__viewport {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: zoom-in;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.rfm-docs-zoom__viewport.is-zoomed {
+  cursor: grab;
+}
+
+.rfm-docs-zoom__viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.rfm-docs-zoom__canvas {
+  flex: none;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 28px 90px -28px rgba(0, 0, 0, 0.7);
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.rfm-docs-zoom__canvas svg,
+.rfm-docs-zoom__canvas img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rfm-docs-zoom__canvas img {
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.rfm-docs-zoom__bar {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(24, 28, 36, 0.88);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 14px 36px -14px rgba(0, 0, 0, 0.7);
+  color: #fff;
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.rfm-docs-zoom__bar button {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.rfm-docs-zoom__bar button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.rfm-docs-zoom__bar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.rfm-docs-zoom__pct {
+  min-width: 48px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.rfm-docs-zoom__sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.rfm-docs-zoom__bar .rfm-docs-zoom__fit {
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .rfm-docs-zoom__caption {
+    top: 20px;
+    left: 16px;
+    right: 64px;
+    font-size: 12.5px;
+  }
+
+  .rfm-docs-zoom__bar {
+    bottom: 16px;
+  }
+}
+
+/* 提示块（RfmDocsCallout）：把一条约定或规则从正文里拎出来 */
+.rfm-docs .md .rfm-docs-callout {
+  margin: 24px 0 26px;
+  padding: 14px 18px 15px;
+  border: 1px solid #d9e2f4;
+  border-radius: 12px;
+  background: #f6f9fe;
+}
+
+.rfm-docs .md .rfm-docs-callout__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 5px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--rd-ink);
+}
+
+.rfm-docs .md .rfm-docs-callout__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: #e2ebff;
+  color: var(--rd-blue-2);
+}
+
+.rfm-docs .md .rfm-docs-callout__icon svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+
+/* 正文与标题文字左对齐：图标 20px + 间距 8px */
+.rfm-docs .md .rfm-docs-callout > :not(.rfm-docs-callout__title) {
+  padding-left: 28px;
+}
+
+.rfm-docs .md .rfm-docs-callout p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: var(--rd-ink-2);
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1339px) {
+  .rfm-docs {
+    grid-template-columns: 236px minmax(0, 1fr) 204px;
+    column-gap: 36px;
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+}
+
+@media (max-width: 1179px) {
+  .rfm-docs {
+    grid-template-columns: 236px minmax(0, 1fr);
+    column-gap: 40px;
+  }
+
+  .rfm-docs__toc {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .rfm-docs-menu-btn {
+    display: inline-flex;
+  }
+
+  .rfm-docs {
+    display: block;
+    padding: 0 20px 72px;
+  }
+
+  .rfm-docs__sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 90;
+    width: min(320px, 86vw);
+    padding: 16px 18px 24px 20px;
+    background: #fff;
+    border-right: 1px solid var(--rd-line);
+    box-shadow: 24px 0 60px -30px rgba(13, 17, 32, 0.5);
+    transform: translateX(-102%);
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+    overflow-y: auto;
+    will-change: transform;
+  }
+
+  body.rfm-docs-nav-open {
+    overflow: hidden;
+  }
+
+  body.rfm-docs-nav-open .rfm-docs__sidebar {
+    transform: translateX(0);
+  }
+
+  .rfm-docs-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(13, 17, 32, 0.42);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+
+  body.rfm-docs-nav-open .rfm-docs-overlay {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .rfm-docs-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--rd-line);
+  }
+
+  .rfm-docs-drawer-head__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 40px;
+    color: var(--rd-ink);
+    text-decoration: none;
+  }
+
+  .rfm-docs-drawer-head__brand img {
+    display: block;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+  }
+
+  .rfm-docs-drawer-head__name {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .rfm-docs-drawer-head__sep {
+    width: 1px;
+    height: 14px;
+    background: var(--rd-line-2);
+  }
+
+  .rfm-docs-drawer-head__sub {
+    font-size: 13px;
+    font-weight: 450;
+    color: var(--rd-ink-3);
+    white-space: nowrap;
+  }
+
+  .rfm-docs-drawer-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--rd-ink-2);
+    cursor: pointer;
+  }
+
+  .rfm-docs-drawer-close:hover {
+    background: rgba(16, 19, 26, 0.045);
+    color: var(--rd-ink);
+  }
+
+  .rfm-docs-drawer-close svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .rfm-docs__main {
+    padding-top: 26px;
+  }
+
+  .rfm-docs .md h1 {
+    font-size: 34px;
+  }
+
+  .rfm-docs .md h2 {
+    margin-top: 46px;
+    font-size: 25px;
+  }
+
+  .rfm-docs .md h3 {
+    margin-top: 32px;
+  }
+}
+
+@media (max-width: 639px) {
+  .rfm-docs-shell {
+    --rd-topbar: 62px;
+  }
+
+  /* 窄屏文档页顶栏多了抽屉开关：英文版「简体中文」较宽，隐藏品牌名只留图标，避免顶栏溢出 */
+  .rfm-docs-shell .rfm-topbar__name {
+    display: none;
+  }
+
+  .rfm-docs-shell .rfm-topbar__brand {
+    gap: 0;
+  }
+
+  .rfm-docs {
+    padding: 0 16px 64px;
+  }
+
+  .rfm-docs .md h1 {
+    font-size: 31px;
+  }
+
+  .rfm-docs .md h2 {
+    font-size: 23px;
+  }
+
+  .rfm-docs .md h1 + p {
+    font-size: 16.5px;
+  }
+
+  .rfm-docs-drawer-head__sep,
+  .rfm-docs-drawer-head__sub {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rfm-docs-shell *,
+  .rfm-docs-shell *::before,
+  .rfm-docs-shell *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .rfm-docs-figure__canvas svg,
+  .rfm-docs-figure__canvas img,
+  .rfm-docs .md pre,
+  .rfm-docs-table-scroll {
+    border-color: CanvasText;
+  }
+}

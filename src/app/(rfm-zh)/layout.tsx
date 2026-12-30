@@ -1,15 +1,21 @@
-import '@/styles/pages/rfm.css';
 import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
+import Snowfall from '@/components/Snowfall';
+import '@/styles/snowfall.css';
 
 /**
  * RFM 独立页面的中文 root layout。
- * 不套站点的 SiteChrome / 全局样式，只加载 rfm.css 与 Geist 字体（自托管）。
+ * 只提供 <html>/<body> 与 Geist 字体，不套站点的 SiteChrome / 全局样式；
+ * 样式按页面各自引入：/rfm/ 用 rfm.css，(home) 分组的 layout；
+ * /rfm/features/ 用 Tailwind + shadcn/ui 的 rfm-features.css，features 分组的 layout。
  */
 export default function RfmZhRootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN" className={`${GeistSans.variable} ${GeistMono.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Snowfall />
+      </body>
     </html>
   );
 }

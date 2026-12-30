@@ -1,10 +1,14 @@
 # 旧站 URL 中转
 
-旧站（Hexo）与新站的文章 URL **完全一致** —— 19 篇的 `permalink` 迁移时原样保留，
-所以这里要处理的只有**列表页**：分类、标签、归档。
+> 相关文档：[README](../README.md)（本地开发与部署）、[ARCHITECTURE](./ARCHITECTURE.md)（分层与路由）。
 
-不处理的话它们是硬 404。GitHub Pages 是纯静态托管，做不了 301，所以中转落在 Cloudflare 层
-（域名本来就托管在 Cloudflare）。
+**结论**：旧站（Hexo）与新站的文章 URL **完全一致** —— 19 篇的 `permalink` 迁移时原样保留，
+所以这里要处理的只有**列表页**：分类、标签、归档。它们不处理就是硬 404，而 GitHub Pages 是纯静态托管、做不了 301，
+所以中转落在 Cloudflare 层（域名本来就托管在 Cloudflare）。
+
+- 35 条映射：7 个分类页 + `/categories/` 归到新站的分类真路由或文章列表，25 个标签页与 `/tags/`、`/archives/` 归到 `/articles/`
+- 应用方式：Worker（推荐）/ Bulk Redirects / 不处理，三选一
+- 上线后用「验证」一节的脚本逐个检查，全部应为 `301`
 
 ## 映射表（35 条）
 

@@ -1,0 +1,99 @@
+---
+title: 数据、配置与凭据
+description: "RFM 本地数据的位置、配置文件字段、原子写入方式，以及凭据与主机指纹的存放。"
+---
+
+RFM 的本地持久化只有三类：`%APPDATA%\RemoteFileManager` 下的配置文件与主机公钥、`%LOCALAPPDATA%\RemoteFileManager\logs` 下的日志，以及 Windows 凭据管理器里的密码与私钥口令。密码、私钥口令和私钥内容都不进入 JSON 文件；Debug 构建改用 `RemoteFileManager-dev` 目录名与凭据服务名，与安装版隔离。
+
+## 数据落点 [#locations]
+
+| 位置 | 内容 | 写入方 |
+| --- | --- | --- |
+| `%APPDATA%\RemoteFileManager\profiles.json` | 连接配置（主机、端口、用户、认证方式、记住标志） | 配置存储 |
+| `%APPDATA%\RemoteFileManager\settings.json` | 界面偏好、标签页、窗口几何、下载目录 | 设置存储 |
+| `%APPDATA%\RemoteFileManager\known_hosts` | 主机公钥，OpenSSH 兼容文本 | SSH 服务 |
+| Windows 凭据管理器 | 勾选「记住」的密码或私钥口令 | keyring |
+| `%LOCALAPPDATA%\RemoteFileManager\logs\app.log` | 应用日志，超过 2 MiB 轮转，保留 3 份 | 应用日志 |
+| `%LOCALAPPDATA%\RemoteFileManager\logs\crash.json` | panic 时写下的崩溃元数据 | panic 钩子 |
+
+目录由 `APPDATA` 与 `LOCALAPPDATA` 解析，未设置时回落到用户目录下的 AppData；仅自动化使用的 `--data-dir` 与 `RFM_DATA_DIR` 可把全部文件重定向到同一个目录。两个 JSON 文件损坏或版本不受支持时，会在同目录留下 `.bak` 备份。
+
+<RfmDocsCallout title="凭据不进配置文件">
+
+密码、私钥口令和私钥本体只存在于 Windows 凭据管理器或原私钥文件中；连接配置文件只记录两个「记住」开关和私钥路径。
+
+</RfmDocsCallout>
+
+## 配置文件 [#config-files]
+
+### 连接配置 [#profiles]
+
+`profiles.json` 是单个 JSON 文档，外层为格式版本与配置数组；每条配置的 `id` 是创建时生成的 UUID v4，同时充当凭据条目的账号键。
+
+```rust title="src/config/store.rs"
+struct ProfilesFile {
+    version: u32,
+    #[serde(default)]
+    profiles: Vec<Profile>,
+}
+```
+
+| 字段 | 含义 |
+| --- | --- |
+| `id`、`name` | 稳定标识；可选显示名，为空时显示「用户名@主机」 |
+| `host`、`port`、`username` | 主机、端口（默认 22，范围 1–65535）、SSH 用户名 |
+| `auth` | `{"method":"password"}` 或 `{"method":"private_key","key_path":"…"}` |
+| `remember_password`、`remember_passphrase` | 「记住」开关，本身不是密文 |
+| `last_used_at` | 上次成功连接的 RFC 3339 UTC 时间 |
+
+### 界面偏好与会话 [#settings]
+
+`settings.json` 同样是 `version` 为 1 的单个文档，字段带 serde 默认值。加载和每次写入前都会清洗：列宽夹在 48–1200 px，字号级别夹在 1–5，抽屉高度夹在 140–1200 px，字体名去空白，非法或重复的设置页、更新页标签以及非绝对路径的固定项直接丢弃。
+
+| 分组 | 字段 |
+| --- | --- |
+| 远程列表 | 隐藏文件开关、权限列显隐与格式、排序列与方向、名称/大小/修改时间/权限/类型五列列宽 |
+| 外观 | 字号级别（默认 2）、界面与等宽字体族、底部抽屉高度与当前页（传输/日志） |
+| 窗口与标签 | 记住窗口几何与保存的 `window`、记住标签页与 `tabs`、上次连接的配置 `last_profile_id`（仅高亮，不自动连接） |
+| 其他 | 上次下载目录、快捷访问固定路径、更新说明的已显示版本与缓存 |
+
+标签页列表保存活动索引与有序条目，每项是主目录、远程（含配置标识、最后目录、后退与前进历史栈）、设置（含分页）或更新说明之一。保存上限为 12 个标签，每个历史栈最多 50 项；启动时按原顺序重建，配置已删除的远程标签被丢弃，活动标签立即重连，后台远程标签在切到它时才连接。
+
+## 读写、备份与恢复 [#persistence]
+
+窗口创建前，`startup_config_problems` 对两个 JSON 文件做只读检查：文件缺失或合法时不报告；读不出、解析失败或版本不是 1 时，先打开独立的启动恢复窗口，列出问题文件与预计备份路径（`<file>.bak`，已被占用时改用带时间戳的名字），此时不改动任何文件。用户选择「备份并重建」后才打开两个存储：坏文件被改名（改名失败则复制）为备份，存储以空列表或默认值启动，并产生一条一次性提示；选择退出则直接结束。
+
+两个存储与主机公钥文件共用原子写：先在同目录写 `<name>.tmp`，同步到磁盘后重命名覆盖目标；失败则删除临时文件，原文件保持不变。
+
+```rust title="src/config/store.rs"
+let temp = temp_path(path);
+let result = (|| -> std::io::Result<()> {
+    let mut file = fs::File::create(&temp)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(&temp, path)
+})();
+if result.is_err() {
+    let _ = fs::remove_file(&temp);
+}
+result
+```
+
+配置的新建、编辑、复制、删除和记录上次连接都立即写入，写失败时回滚内存列表；设置修改先克隆、清洗再写入，失败时保留旧值。排序、隐藏文件、字号、字体、固定路径、下载目录、上次连接配置在操作发生时立即保存；窗口几何去抖 400 ms 后写入，关闭前再刷一次；标签页快照去抖 300 ms，应用退出时补写一次。只有开启「记住标签页」才保存标签列表，关闭时清空；关闭最后一个标签也会清空已保存的标签页。
+
+## 凭据与主机指纹 [#secrets-hosts]
+
+### 凭据 [#credentials]
+
+记住的密码与私钥口令由 keyring 写入 Windows 凭据管理器：发布构建的服务名为 `RemoteFileManager`，Debug 构建为 `RemoteFileManager-dev`；账号名是 `<配置 id>:password` 或 `<配置 id>:passphrase`，每个配置最多两条。读取凭据在后台阻塞线程上调用，因为 Windows 凭据管理器可能阻塞。
+
+同步规则按认证方式区分：对应「记住」开关为真且输入了非空值就写入；为真但留空则保留已有条目；为假则删除对应条目。切换到另一种认证方式时，另一类凭据会被删除；删除配置先删除配置本身，再删除两类凭据，凭据删除失败只作为警告返回；复制配置不复制凭据。
+
+内存中的秘密是普通 `String`，源码未使用 zeroize；`SecretInput` 的调试输出以 `<redacted>` 代替，凭据错误信息不含秘密内容，日志同样不记录。私钥只保存路径，连接时按路径读取并解密（见[线程模型与通信](/rfm/features/threads/)）。
+
+### 主机指纹 [#host-keys]
+
+`known_hosts` 由应用自己维护，位于数据目录，不读写用户的 `~/.ssh/known_hosts`。每行是 OpenSSH 兼容格式：22 端口写 `host keytype base64`，其它端口写 `[host]:port`；注释与空行在更新时保留。查找复用 russh 的解析器，结果为匹配、未知（无记录）或变更（有记录但不匹配，算法不同也算变更）；解析出错时拒绝连接。
+
+未知或变更时握手暂停在 `WaitingHostKey`，SSH 服务发出 `HostKeyPrompt` 事件，在用户回答前不发送密码或私钥签名。界面用 `Command::RespondHostKey(HostKeyDecision)` 回答最近一次提示：未知主机只有 `TrustAndSave` 继续并把公钥追加到文件，`UpdateAndContinue` 按取消处理；指纹变更只有 `UpdateAndContinue` 继续，并原子替换该主机端口的已有记录（其他主机与注释保留），取消或 `TrustAndSave` 拒绝连接且不改文件。提示默认焦点在取消一侧，变更提示的更新按钮需点击两次确认。首次保存与替换都在全局写锁内完成读-改-写，写入失败时保留原记录。

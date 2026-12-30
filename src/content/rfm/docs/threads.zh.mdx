@@ -1,0 +1,109 @@
+---
+title: 线程模型与通信
+description: "后台 rfm-ssh 运行时、每标签三个服务的通道拓扑、25 ms 轮询排空与请求标识规则，以及不在 UI 线程上阻塞的约定。"
+---
+
+本章展开[设计](/rfm/features/)中的两个执行域：后台 `rfm-ssh` 运行时如何构建，每个标签的三个服务各自持有哪些通道、在线程内如何被驱动，UI 侧如何在 25 ms 定时器里排空并折叠事件，以及请求标识与不阻塞 UI 线程的具体约定。
+
+## 后台运行时与每标签服务 [#runtime]
+
+SSH 后台运行时是进程级单例，首次创建 SSH 服务时用 OnceLock 初始化：tokio 多线程构建器只开 1 个 worker 线程，线程名 rfm-ssh，启用全部驱动；构建失败时把错误交给调用方。
+
+```rust title="src/ssh/service.rs"
+RUNTIME
+    .get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1) // [!code highlight]
+            .thread_name("rfm-ssh") // [!code highlight]
+            .enable_all()
+            .build()
+            .map_err(|error| error.to_string())
+    })
+    .as_ref()
+    .map_err(|error| SshServiceError::Runtime(error.clone()))
+```
+
+同级服务通过 `runtime_handle()` 取得运行时句柄，在同一线程上派生 worker。每个标签创建一套服务，即 `SshService`、`FsService`、`TransferService` 三个任务：
+
+| 服务 | 命令（UI → 后台） | 事件（后台 → UI） | 线程内驱动 |
+| --- | --- | --- | --- |
+| SSH 服务 | 无界 channel，连接、应答、断线命令 | 无界 channel，不带 id | select 循环按状态选等待源 |
+| 浏览服务 | 无界 channel，带调用方请求 id | 无界 channel，回显 id | 循环接收；绑定与清空串行，其余并发派生 |
+| 传输服务 | 无界 channel，调度与控制命令 | 无界 channel，快照与上传完成 | 消息循环加 100 ms tick |
+
+### 通道拓扑 [#diagram] [toc]
+
+<RfmDocsDiagram
+  id="diagram"
+  src="/rfm/docs/threads.svg"
+  alt="图 1 · 每个标签的线程与通道拓扑：UI 线程的 25 ms 定时器排空三路队列，三个服务 worker 在 rfm-ssh 线程上运行"
+  caption="图 1 · 每个标签的线程与通道拓扑"
+/>
+
+SSH 服务 worker 的等待源随状态切换：有活动会话时同时等命令、会话结束、唤醒探测与系统电源恢复；连接中时等命令与连接任务；等待重连退避时等命令与退避定时器；空闲时只等命令。握手在单独的连接任务里进行，主机指纹应答通过 `RespondHostKey` 写入 watch 状态。服务被丢弃时命令通道关闭，worker 读到关闭后清理会话并退出。
+
+浏览服务 worker 循环接收命令：Attach 与 Detach 串行地安装或清空当前 SFTP 会话，其余命令各自派生并发任务，慢操作不会堵住后续命令；会话为空时立即回送未连接错误。每条完成事件都回显调用方给出的请求 id。
+
+传输服务 worker 用一条消息队列接收 UI 命令、子任务进度与完成、扫描结果和通道结果，并以 100 ms tick 驱动调度与快照节流（快照间隔 100 ms）。扫描与文件 pipeline 是子任务，经消息队列回传；队列语义与续传细节见[传输与续传](/rfm/features/transfers/)。
+
+## UI 侧的消息循环 [#poll]
+
+UI 线程不订阅、不等待任何后台队列。应用初始化时派生一个 GPUI 定时循环：每 `POLL_INTERVAL_MS`（25 ms）在后台执行器上等一个定时器，再回到前景调用 `poll_engine`；窗口关闭后循环结束。
+
+该函数遍历所有标签。当前标签直接排空；后台标签把状态槽暂换到当前槽位，置 `background_poll` 为真后调用同一个排空函数，再换回去——后台事件只更新自己标签的状态，聚焦逻辑在该标志下不抢当前标签焦点。随后统一处理 toast 过期、加载指示、日志增量、更新事件与重连倒计时，有变化时才通知重绘。
+
+`drain_active_engine` 依次排空 SSH、浏览、传输三路队列，把事件折叠进状态机：SSH 事件走连接状态处理，浏览事件交给远端浏览器比对请求，传输快照直接替换当前快照，上传完成事件只在当前正浏览该目录时触发刷新。排空持续到三路队列都为空，单次排空没有条数上限。
+
+```rust title="src/app.rs"
+    fn drain_active_engine(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let mut changed = false;
+        while let Some(event) = self.active.ssh.try_recv_event() { // [!code highlight]
+            changed = true;
+            self.handle_ssh_event(event, window, cx);
+        }
+        while let Some(event) = self.active.fs.try_recv_event() { // [!code highlight]
+            changed = true;
+            self.handle_fs_event(event, window, cx);
+        }
+```
+
+## 请求标识与事件关联 [#request-id]
+
+三路事件的关联方式不同：
+
+| 来源 | 标识 | 关联方式 |
+| --- | --- | --- |
+| 浏览服务 | 调用方自增的 `request_id`（u64） | 与 `pending_list` 的 id 和路径比对，不符则 `ListOutcome::Ignored` |
+| SSH 服务 | 无 id | 按发射顺序消费；主机指纹只应答最近一次提示 |
+| 传输服务 | `root_id` / `item_id` | 定位队列条目，细节见[传输与续传](/rfm/features/transfers/) |
+| 传输通道请求 | oneshot 通道 | 不经过事件队列，由等待任务取回后送入传输 worker |
+
+浏览侧还有新建文件夹、新建文件、删除与重命名的在途 id：新建与删除只在 id 相等时清空在途状态，删除条目事件在 id 不符时直接忽略，重命名按行内编辑器持有的 id 匹配；列表事件另外要求路径与在途请求记录一致，随后清空在途记录。被新导航取代的慢响应返回忽略，不会覆盖新目录。
+
+SSH 事件不带 id：状态变更、连接失败、断线、重连快照按发射顺序到达，UI 依次折叠。握手暂停时只有一个待答的主机指纹提示；没有提示或提示已关闭时，应答命令被忽略。
+
+<RfmDocsCallout title="事件关联规则">
+
+浏览完成事件都要与当前待处理请求的 id 比对，对不上就丢弃；SSH 事件不带 id，按顺序消费；文件冲突按根任务与条目 id 定位。
+
+</RfmDocsCallout>
+
+## 不阻塞 UI 线程的约定 [#blocking]
+
+| 工作 | 执行位置 | 结果回到 UI 的方式 |
+| --- | --- | --- |
+| 私钥读取与口令解密 | `spawn_blocking` 阻塞池 | 连接任务内等待，再发事件 |
+| keyring 凭据读取 | 同上 | 同上 |
+| 原生文件对话框（rfd） | 独立线程 rfm-rfd | 标准 mpsc，UI 侧循环拾取 |
+| 更新检查与下载 | rfm-update-check / download 线程 | 标准 mpsc，25 ms 轮询排空 |
+| 应用日志写入 | 跨线程共享的同步日志器 | 内存缓冲按序号增量读取 |
+
+源码中没有运行时线程断言（不检查线程 id 或主线程）；边界靠类型封装维持：三个服务的结构体只在 UI 侧持有，内部只有通道端点与共享状态句柄；同级服务只拿到运行时句柄来派生后台任务。
+
+UI 线程对后台的全部调用是无界发送与非阻塞排空，没有阻塞等待。
+
+<RfmDocsCallout title="阻塞调用不出现在 UI 回调">
+
+原生文件对话框必须在独立线程打开；私钥读取与解密固定交给阻塞线程池，既不在 UI 线程，也不内联在异步 worker 上。
+
+</RfmDocsCallout>

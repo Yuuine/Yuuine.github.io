@@ -4,9 +4,11 @@ import '@/styles/components.css';
 import '@/styles/pages/home.css';
 import '@/styles/pages/inner.css';
 import '@/styles/pages/docs.css';
+import '@/styles/snowfall.css';
 import SiteFooter from './SiteFooter';
 import SiteHeader from './SiteHeader';
 import JsonLd from './JsonLd';
+import Snowfall from './Snowfall';
 import { getDictionary, type Locale } from '@/lib/i18n';
 import { webSiteSchema } from '@/lib/schema';
 
@@ -60,6 +62,7 @@ export default function SiteChrome({
       <SiteHeader locale={locale} />
       <main id="main">{children}</main>
       <SiteFooter locale={locale} />
+      <Snowfall />
     </>
   );
 }

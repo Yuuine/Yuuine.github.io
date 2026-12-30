@@ -1,0 +1,109 @@
+---
+title: Threading model & messaging
+description: "The background rfm-ssh runtime, channel topology of the three per-tab services, 25 ms polling, request-id rules and how blocking calls stay off the UI thread."
+---
+
+This chapter expands the two execution domains from [Design](/rfm/en/features/): how the background `rfm-ssh` runtime is built, which channels each tab's three services own and how they are driven on the thread, how the UI side drains and folds events on a 25 ms timer, and the concrete rules for request ids and keeping the UI thread unblocked.
+
+## Background runtime and per-tab services [#runtime]
+
+The SSH background runtime is a process-wide singleton, initialized with OnceLock when the first SSH service is created: the tokio multi-thread builder starts exactly 1 worker thread named rfm-ssh with all drivers enabled; a build failure is handed back to the caller.
+
+```rust title="src/ssh/service.rs"
+RUNTIME
+    .get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1) // [!code highlight]
+            .thread_name("rfm-ssh") // [!code highlight]
+            .enable_all()
+            .build()
+            .map_err(|error| error.to_string())
+    })
+    .as_ref()
+    .map_err(|error| SshServiceError::Runtime(error.clone()))
+```
+
+Sibling services obtain a runtime handle through `runtime_handle()` and spawn their workers on the same thread. Every tab creates one set of services — the three tasks `SshService`, `FsService` and `TransferService`:
+
+| Service | Commands (UI → engine) | Events (engine → UI) | Driven on the thread |
+| --- | --- | --- | --- |
+| SSH service | Unbounded channel; connect, reply, disconnect | Unbounded channel, no id | Select loop picking wait sources by state |
+| Browse service | Unbounded channel, caller request id | Unbounded channel, id echoed | Loop; attach/detach serial, rest spawned |
+| Transfer service | Unbounded channel, schedule and control | Unbounded channel, snapshots, upload done | Message loop plus a 100 ms tick |
+
+### Channel topology [#diagram] [toc]
+
+<RfmDocsDiagram
+  id="diagram"
+  src="/rfm/docs/threads.en.svg"
+  alt="Figure 1 · Per-tab thread and channel topology: the UI thread's 25 ms timer drains three queues while the three service workers run on the rfm-ssh thread"
+  caption="Figure 1 · Per-tab thread and channel topology"
+/>
+
+The SSH service worker switches its wait sources with state: with an active session it waits on commands, session end, a wake probe and system power resume; while connecting it waits on commands and the connect task; while waiting for a reconnect backoff it waits on commands and the timer; when idle it only waits on commands. The handshake runs in a separate connect task and host-key decisions are written into a watch state by `RespondHostKey`. When the service is dropped the command channel closes; the worker sees the close, cleans up the session and exits.
+
+The browse service worker loops over commands: Attach and Detach serially install or clear the current SFTP session, while every other command is spawned as a concurrent task so a slow operation cannot hold up later commands; with no session it sends a not-connected error immediately. Every completion event echoes the request id supplied by the caller.
+
+The transfer service worker uses one message queue to receive UI commands, subtask progress and completion, scan results and channel results, and a 100 ms tick to drive scheduling and snapshot throttling (snapshots at 100 ms intervals). Scans and file pipelines are subtasks that report through the message queue; queue semantics and resume details live in [Transfers and resume](/rfm/en/features/transfers/).
+
+## The message loop on the UI side [#poll]
+
+The UI thread never subscribes to or waits on any background queue. At startup the app spawns a GPUI timer loop: every `POLL_INTERVAL_MS` (25 ms) it waits for a timer on the background executor, then comes back to the foreground and calls `poll_engine`; the loop ends when the window closes.
+
+It walks every tab. The active tab is drained directly; for a background tab the state slot is swapped into the active slot, `background_poll` is set, the same drain function runs, and the slot is swapped back — background events update only their own tab, and focus logic skips taking focus while that flag is set. It then handles toast expiry, loading indicators, new log entries, update events and the reconnect countdown, and notifies a repaint only if something changed.
+
+`drain_active_engine` drains the SSH, browse and transfer queues in order and folds each event into the state machine: SSH events go to connection-state handling, browse events go to the remote browser for request matching, transfer snapshots replace the current snapshot, and upload-completed events refresh only when the tab is currently viewing that directory. Draining runs until all three queues are empty; a single pass has no event limit.
+
+```rust title="src/app.rs"
+    fn drain_active_engine(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let mut changed = false;
+        while let Some(event) = self.active.ssh.try_recv_event() { // [!code highlight]
+            changed = true;
+            self.handle_ssh_event(event, window, cx);
+        }
+        while let Some(event) = self.active.fs.try_recv_event() { // [!code highlight]
+            changed = true;
+            self.handle_fs_event(event, window, cx);
+        }
+```
+
+## Request ids and event correlation [#request-id]
+
+The three event streams are correlated differently:
+
+| Source | Identifier | Correlation rule |
+| --- | --- | --- |
+| Browse service | Caller-incremented `request_id` (u64) | Compared with the id and path in `pending_list`; mismatch yields `ListOutcome::Ignored` |
+| SSH service | No id | Consumed in emission order; a host-key prompt accepts only the latest answer |
+| Transfer service | `root_id` / `item_id` | Address queue items; details in [Transfers and resume](/rfm/en/features/transfers/) |
+| Transfer channel request | oneshot channel | Bypasses the event queue; a waiting task picks it up and forwards it to the transfer worker |
+
+The browse side also tracks in-flight ids for new folder, new file, delete and rename: create and delete clear their in-flight state only when the id matches, delete-item events with a different id are dropped, and rename matches the id held by the inline editor; a listing event additionally requires the path to match the in-flight request record, which is then cleared. A slow response superseded by a newer navigation returns ignored and never overwrites the new directory.
+
+SSH events carry no id: state changes, connect failures, disconnects and reconnect snapshots arrive in emission order and are folded in sequence. While the handshake is paused there is only one pending host-key prompt; without a prompt, or once it is closed, the answer command is ignored.
+
+<RfmDocsCallout title="Correlation rules">
+
+Every browse completion event is compared with the current pending request's id and dropped on mismatch; SSH events carry no id and are consumed in order; file conflicts are addressed by root-task and item id.
+
+</RfmDocsCallout>
+
+## Keeping the UI thread unblocked [#blocking]
+
+| Work | Runs on | How results reach the UI |
+| --- | --- | --- |
+| Private-key read and passphrase decryption | `spawn_blocking` pool | Awaited inside the connect task, then an event is sent |
+| keyring credential read | Same as above | Same as above |
+| Native file dialogs (rfd) | Separate thread rfm-rfd | std mpsc, picked up by a UI-side loop |
+| Update check and download | rfm-update-check / download threads | std mpsc, drained by the 25 ms poll |
+| App log writes | Cross-thread shared synchronous logger | In-memory buffer read incrementally by sequence |
+
+There are no runtime thread assertions in the source (no thread-id or main-thread checks); the boundary is kept by type encapsulation: the three service structs are held only on the UI side and contain only channel endpoints and shared-state handles; sibling services only get the runtime handle to spawn background work.
+
+Every UI-to-background call is an unbounded send or a non-blocking drain — the UI thread never blocks waiting.
+
+<RfmDocsCallout title="No blocking calls in UI callbacks">
+
+Native file dialogs must open on a separate thread; private-key reads and decryption always go to the blocking pool, never on the UI thread and never inline on an async worker.
+
+</RfmDocsCallout>

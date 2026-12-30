@@ -68,10 +68,30 @@ export function CloseIcon({ size = 18 }: { size?: number }) {
   );
 }
 
+/** 放大查看（图框右下/右上角的提示与触发器） */
+export function ExpandIcon({ size = 14 }: { size?: number }) {
+  return (
+    <Stroke size={size}>
+      <path d="M9 4H4v5" />
+      <path d="M15 4h5v5" />
+      <path d="M9 20H4v-5" />
+      <path d="M15 20h5v-5" />
+    </Stroke>
+  );
+}
+
 export function PlusIcon({ size = 16 }: { size?: number }) {
   return (
     <Stroke size={size}>
       <path d="M12 5v14M5 12h14" />
+    </Stroke>
+  );
+}
+
+export function MinusIcon({ size = 16 }: { size?: number }) {
+  return (
+    <Stroke size={size}>
+      <path d="M5 12h14" />
     </Stroke>
   );
 }

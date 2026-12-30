@@ -1,5 +1,5 @@
+import RfmTopbar from './RfmTopbar';
 import { rfmCopy, type RfmLocale } from './copy';
-import { ArrowUpRightIcon, GitHubIcon } from './icons';
 import { RFM_CHANGELOG, RFM_DISCLAIMER, RFM_LICENSE, RFM_RELEASES, RFM_REPO } from './links';
 
 function Logo({ size = 24 }: { size?: number }) {
@@ -9,7 +9,7 @@ function Logo({ size = 24 }: { size?: number }) {
   );
 }
 
-/** RFM 独立页面共用的外壳：顶栏（全站唯一毛玻璃）与页脚。 */
+/** RFM 首页的外壳：统一的悬浮玻璃顶栏（RfmTopbar）与页脚。 */
 export default function RfmShell({
   locale,
   page,
@@ -20,9 +20,7 @@ export default function RfmShell({
   children: React.ReactNode;
 }) {
   const c = rfmCopy[locale];
-  const homeHref = locale === 'zh' ? '/rfm/' : '/rfm/en/';
   const featuresHref = locale === 'zh' ? '/rfm/features/' : '/rfm/en/features/';
-  const downloadHref = page === 'home' ? '#download' : `${homeHref}#download`;
   const langHref =
     page === 'features'
       ? locale === 'zh'
@@ -38,52 +36,7 @@ export default function RfmShell({
         {c.nav.skip}
       </a>
 
-      <header className="rfm-nav">
-        <div className="rfm-wrap rfm-nav__inner">
-          <a className="rfm-brand" href={homeHref}>
-            <Logo />
-            <span className="rfm-brand__name">RFM</span>
-            <span className="rfm-brand__sub">Remote File Manager</span>
-          </a>
-
-          <nav className="rfm-nav__links" aria-label="RFM">
-            <a
-              href={featuresHref}
-              aria-current={page === 'features' ? 'page' : undefined}
-            >
-              {c.nav.features}
-            </a>
-            <a
-              className="rfm-nav__changelog"
-              href={RFM_CHANGELOG}
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              {c.nav.changelog}
-              <ArrowUpRightIcon />
-            </a>
-            <a
-              className="rfm-nav__github"
-              href={RFM_REPO}
-              target="_blank"
-              rel="noreferrer noopener"
-              aria-label={c.nav.githubLabel}
-            >
-              <GitHubIcon />
-              <span>{c.nav.github}</span>
-            </a>
-          </nav>
-
-          <div className="rfm-nav__actions">
-            <a className="rfm-nav__lang" href={langHref} aria-label={c.nav.langLabel}>
-              {c.nav.lang}
-            </a>
-            <a className="rfm-btn rfm-btn--secondary rfm-btn--sm" href={downloadHref}>
-              {c.nav.download}
-            </a>
-          </div>
-        </div>
-      </header>
+      <RfmTopbar locale={locale} page={page} />
 
       <main id="main">{children}</main>
 

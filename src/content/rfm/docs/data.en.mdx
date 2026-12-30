@@ -1,0 +1,99 @@
+---
+title: Data, config & credentials
+description: "Where RFM keeps local data, config file fields, atomic writes, and how credentials and host keys are stored."
+---
+
+RFM keeps all local state in three places: configuration files and host keys under `%APPDATA%\RemoteFileManager`, logs under `%LOCALAPPDATA%\RemoteFileManager\logs`, and passwords and key passphrases in the Windows Credential Manager. No password, private-key passphrase or key material ever enters a JSON file; debug builds use the `RemoteFileManager-dev` directory and credential service name, isolated from an installed build.
+
+## Where data lives [#locations]
+
+| Location | Contents | Written by |
+| --- | --- | --- |
+| `%APPDATA%\RemoteFileManager\profiles.json` | Connection profiles (host, port, user, auth method, remember flags) | Profile store |
+| `%APPDATA%\RemoteFileManager\settings.json` | UI preferences, tabs, window geometry, download directory | Settings store |
+| `%APPDATA%\RemoteFileManager\known_hosts` | Host public keys, OpenSSH-compatible text | SSH service |
+| Windows Credential Manager | Passwords or key passphrases marked "remember" | keyring |
+| `%LOCALAPPDATA%\RemoteFileManager\logs\app.log` | Application log, rotated at 2 MiB, 3 files kept | App log |
+| `%LOCALAPPDATA%\RemoteFileManager\logs\crash.json` | Crash metadata written on panic | Panic hook |
+
+Directories resolve from `APPDATA` and `LOCALAPPDATA` and fall back to the AppData folder under the user profile when unset; the automation-only `--data-dir` flag and `RFM_DATA_DIR` variable redirect every file into one directory. When either JSON file is corrupt or has an unsupported version, a `.bak` copy is left in the same directory.
+
+<RfmDocsCallout title="Secrets never enter the config files">
+
+Passwords, key passphrases and key material exist only in the Windows Credential Manager or the original private-key file; the profile file stores just the two remember flags and the key path.
+
+</RfmDocsCallout>
+
+## Configuration files [#config-files]
+
+### Connection profiles [#profiles]
+
+`profiles.json` is a single JSON document holding the format version and the profile array; each profile's `id` is a UUID v4 generated at creation and also serves as the credential account key.
+
+```rust title="src/config/store.rs"
+struct ProfilesFile {
+    version: u32,
+    #[serde(default)]
+    profiles: Vec<Profile>,
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `name` | Stable id; optional display name, falling back to "user@host" |
+| `host`, `port`, `username` | Host, port (default 22, range 1–65535), SSH user name |
+| `auth` | `{"method":"password"}` or `{"method":"private_key","key_path":"…"}` |
+| `remember_password`, `remember_passphrase` | "Remember" flags, not secrets themselves |
+| `last_used_at` | RFC 3339 UTC time of the last successful connection |
+
+### UI preferences and session [#settings]
+
+`settings.json` is likewise a single document with `version` 1 and serde defaults on its fields. It is sanitized on load and before every write: column widths are clamped to 48–1200 px, the font level to 1–5, drawer height to 140–1200 px, font names are trimmed, and invalid or duplicate settings/what's-new tabs plus non-absolute pinned paths are dropped.
+
+| Group | Fields |
+| --- | --- |
+| Remote list | Hidden-file toggle, permission column visibility and format, sort column and direction, widths of the name/size/modified/permission/type columns |
+| Appearance | Font level (default 2), UI and monospace font families, bottom drawer height and active page (transfer/log) |
+| Window and tabs | Remember window geometry and the saved `window`, remember tabs and `tabs`, last connected profile `last_profile_id` (highlighted only, never auto-connected) |
+| Other | Last download directory, pinned quick-access paths, last shown version and cached update notes |
+
+The tab list stores the active index and an ordered entry list, each entry being Home, Remote (with profile id, last directory, back and forward history stacks), Settings (with section) or What's-new. At most 12 tabs are saved and each history stack holds up to 50 entries; startup rebuilds them in order, drops remote tabs whose profile was deleted, reconnects the active tab at once, and connects background remote tabs only when they are switched to.
+
+## Reading, backup and recovery [#persistence]
+
+Before the window exists, `startup_config_problems` runs a read-only check of both JSON files: a missing or valid file reports nothing; an unreadable file, a parse failure or a version other than 1 opens the standalone startup recovery window first, listing the problem files and the planned backup path (`<file>.bak`, or a timestamped name when that is taken). Nothing is touched at this point. Only after the user picks "Back up and rebuild" are the two stores opened: the bad file is renamed (or copied if renaming fails) to the backup, the store starts empty or with defaults, and a one-time notice is shown; quitting exits directly.
+
+Both stores and the host-key file share atomic writes: a sibling `<name>.tmp` is written, flushed to disk, then renamed over the target; on failure the temp file is removed and the original stays intact.
+
+```rust title="src/config/store.rs"
+let temp = temp_path(path);
+let result = (|| -> std::io::Result<()> {
+    let mut file = fs::File::create(&temp)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(&temp, path)
+})();
+if result.is_err() {
+    let _ = fs::remove_file(&temp);
+}
+result
+```
+
+Creating, editing, duplicating and deleting profiles and recording last-used times all write immediately, rolling back the in-memory list if the write fails; settings updates clone, sanitize and write, keeping the old values on failure. Sort, hidden files, font, fonts, pinned paths, download directory and last profile save as soon as the action happens; window geometry is debounced 400 ms and flushed before close; the tab snapshot is debounced 300 ms and flushed on exit. The tab list is kept only while "remember tabs" is on and cleared when turned off; closing the last tab also clears it.
+
+## Credentials and host keys [#secrets-hosts]
+
+### Credentials [#credentials]
+
+Remembered passwords and key passphrases go through keyring into the Windows Credential Manager: the service name is `RemoteFileManager` in release builds and `RemoteFileManager-dev` in debug builds, and the account name is `<profile id>:password` or `<profile id>:passphrase`, at most two entries per profile. Reading a credential runs on a blocking background thread because the Windows Credential Manager can block.
+
+Sync rules depend on the auth method: if the matching "remember" flag is on and a non-empty value was typed, it is written; if on but left blank, the existing entry is kept; if off, the entry is deleted. Switching auth methods deletes the credential of the other kind; deleting a profile removes the profile first and then both credentials, reporting credential failures only as warnings; duplicating a profile copies no credentials.
+
+Secrets in memory are plain `String` values and the source uses no zeroize; `SecretInput`'s debug output prints `<redacted>`, credential errors carry no secret content, and the log never records secrets. Only the private-key path is stored; the key is read from that path and decrypted at connect time (see [Threading model & messaging](/rfm/en/features/threads/)).
+
+### Host keys [#host-keys]
+
+`known_hosts` is maintained by the app in its data directory and never reads or writes the user's `~/.ssh/known_hosts`. Lines use OpenSSH format: `host keytype base64` for port 22 and `[host]:port` for other ports; comments and blank lines are preserved on update. Lookup reuses russh's parser and returns match, unknown (no record) or changed (a record exists but does not match, including a different algorithm); a parse error refuses the connection.
+
+On unknown or changed, the handshake pauses in `WaitingHostKey` and the SSH service emits `HostKeyPrompt`; no password or private-key signature is sent before the user answers. The UI answers the most recent prompt with `Command::RespondHostKey(HostKeyDecision)`: for an unknown host only `TrustAndSave` continues and appends the key to the file, while `UpdateAndContinue` is treated as cancel; for a changed key only `UpdateAndContinue` continues and atomically replaces that host and port's entries (other hosts and comments preserved), while cancelling or `TrustAndSave` refuses the connection and leaves the file untouched. Default focus sits on the cancel side, and the update button on the changed-key prompt requires two clicks. First saves and replacements run their read-modify-write under a global write lock, and a failed write keeps the previous record.

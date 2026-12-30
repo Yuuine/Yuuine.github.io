@@ -1,0 +1,140 @@
+---
+title: 界面与设计系统
+description: "GPUI 渲染基础、RFM Light 设计 token、组件与图标、窗口结构、快捷键与弹层顺序。"
+---
+
+RFM 的界面由 GPUI 原生绘制，不经过 WebView 或 Electron。视觉层只有一套浅色主题 RFM Light，配色、圆角与字体族写在内嵌 JSON 中，启动时注册进 GPUI Kit 的全局主题；自绘视图的颜色与尺寸常量集中在 `src/ui/palette.rs`。
+
+## 渲染基础 [#rendering]
+
+`src/main.rs` 用 `gpui_kit::application().with_assets(AppAssets)` 打开平台，再以 `open_window` 创建单个根视图 `AppShell`。GPUI Kit 1.1.0 是 GPUI 0.3.0 的统一入口，`gpui_kit::*` 重导出 GPUI 本身。
+
+窗口使用客户端标题栏（`TitleBar::window_options`）：标题与最小化、最大化、关闭按钮由应用自绘为 32×32 方钮，Windows 上保留原生 caption 命中区。根元素 `rfm-root` 持有 `root_focus`，统一处理键盘和外部文件拖入，四角圆角取自 `window_corner_radii`。
+
+字体在 `gpui_kit::init` 之前探测：DirectWrite 后端对未安装字族布局会 panic，而主题只接受一个字族、没有回退列表。`resolve_font` 解析出的 family 与请求名一致才算已安装；界面字族依次尝试 Microsoft YaHei UI、Segoe UI、Noto Sans SC，等宽字族依次尝试 Cascadia Mono、Consolas，全部缺失时退回 `.SystemUIFont`。
+
+探测结果先预置进全局 Theme（跳过库内约 0.3 s 的缺字体探测），再替换 JSON 里的字体占位符并注册。之后可在「设置 → 外观」的弹窗中改选界面与等宽字体，未安装的预设置灰不可选。
+
+字号全局分 5 档：视图中的文字尺寸与行高都经 `font_px()` 乘以当前比例；`apply_font_scale` 同时更新 GPUI Kit 的基础字号（界面 14、等宽 12）。
+
+```rust title="src/ui/font_scale.rs"
+/// Scale factors in per-mille for levels 1..=5 (12/13/14/15/16 relative to 13).
+const LEVEL_SCALES_PER_MILLE: [u32; 5] = [923, 1000, 1077, 1154, 1231];
+
+/// Scales a logical pixel size by the current font level.
+pub(crate) fn font_px(size: f32) -> Pixels {
+    px(size * current_scale())
+}
+```
+
+| 档位 | 标签 | 比例（‰） | 基准字号 |
+| --- | --- | --- | --- |
+| 1 | 小 | 923 | 12 px |
+| 2（默认） | 中 | 1000 | 13 px |
+| 3 | 大 | 1077 | 14 px |
+| 4 | 超大 | 1154 | 15 px |
+| 5 | 最大 | 1231 | 16 px |
+
+## RFM Light 设计系统 [#tokens]
+
+只有浅色：`themes/rfm-light.json` 的主题名是 `RFM Light`，`mode` 为 `light`，注册成功后经 `Theme::update` 应用；加载失败时回退 GPUI Kit 默认浅色主题并显式设置字体与圆角。设置页「外观」的主题项是固定为「浅色」的只读控件。GPUI Kit 组件从全局主题读颜色，自绘视图直接使用 `palette.rs` 的常量。
+
+| Token | 色值 | 用途 |
+| --- | --- | --- |
+| `PRIMARY` | #1676D2 | 主色（悬停 #1266B8、按下 #0F57A0） |
+| `PRIMARY_SOFT` | #E3F0FD | 选中行底色 |
+| `WHITE` / `SECONDARY_BG` | #FFFFFF / #F7FAFD | 卡片面 / 次背景、导航底 |
+| `BAR_BG` | #F2F6FB | 顶栏、状态栏、标签栏底 |
+| `BORDER` / `DIVIDER` | #DCE5EF / #E9EFF5 | 边框 / 分割线 |
+| `INPUT_BORDER` | #D5DFEB | 输入框描边 |
+| `TEXT` / `TEXT_SECONDARY` | #1C2430 / #647082 | 主文本 / 次文本 |
+| `TEXT_DISABLED` | #A3AEBB | 禁用与占位 |
+| `SUCCESS` | #15803D | 成功 |
+| `WARNING` / `WARNING_BG` | #B45309 / #FFF6E8 | 警告 / 警告底 |
+| `DANGER` / `DANGER_BG` | #C0392B / #FDECEC | 危险 / 危险底 |
+| `OVERLAY` | #0F172A3D | 模态遮罩 |
+
+圆角与布局尺寸都取固定逻辑像素：主题 `radius` 6、`radius.lg` 12、窗口圆角 12；自绘控件中按钮 10、卡片 14、模态卡片 18、列表行 8。
+
+| 元素 | 尺寸 |
+| --- | --- |
+| 窗口 | 默认 1120×720，最小 1040×640 |
+| 标题 / 标签栏 | 46 px（标签高 34，最多 12 个，宽 200 → 72 px） |
+| 远程顶栏 / 工具栏 | 48 px / 52 px |
+| 左侧导航 | 208 px（远程视图与设置页相同） |
+| 全局状态栏 / 文件行 | 24 px / 30 px |
+| 底部抽屉 | 默认 280 px，可拖 140–1200 px |
+| 模态卡片 | 宽 560 px（连接对话框高 500 / 590） |
+
+<RfmDocsCallout title="改色要同时改两处">
+
+`themes/rfm-light.json` 是 GPUI Kit 组件读取的主题来源，`palette.rs` 只是自绘视图的镜像常量；测试会断言全部设计 token 都出现在 JSON 里，两处必须同步修改。
+
+</RfmDocsCallout>
+
+## 组件层与图标 [#components]
+
+GPUI Kit 1.1.0 以单个依赖组合 GPUI 0.3.0、gpui-base、gpui-component 与资源包。
+
+RFM 从它取用的界面能力有：`TitleBar`（窗口选项与标签栏外壳）、`Input` 与 `InputState`（地址栏、筛选框、行内重命名、连接对话框）、`Icon` / `IconName`（Lucide 默认图标集）及 `icon_assets!` 声明的 23 个追加图标、`Tooltip`、`Theme` 与 `ThemeRegistry`、`window_corner_radii`；GPUI 自身的 `uniform_list` 负责文件、传输、日志三处虚拟列表。
+
+在此之上是 `src/ui/components/` 内部组件层与 `widgets.rs` 原语：
+
+| 模块 | 内容 |
+| --- | --- |
+| `button.rs` | `BtnKind`（Primary / Secondary / Danger / DangerOutline）、`btn`、`yang_btn`、`btn_disabled`、`icon_btn` |
+| `switch.rs` / `segmented.rs` | 36×20 开关（140 ms 切换动画、焦点环）；浅灰轨道分段控件 |
+| `modal.rs` | `modal_layer`（全窗遮挡）、`modal_card(width)`（18 圆角 + 阴影） |
+| `badge.rs` / `card.rs` / `icon_tile.rs` | 状态徽章；白色圆角卡片；设置行图标块 |
+| `widgets.rs` | `spinning_icon`（0.9 s 一圈、上限 30 fps）、`checkbox`（13 px）、`radio`（14 px）、`dot`、`layered_glyph`、`app_icon_logo` |
+
+图标全部内嵌为 SVG，按来源分四类。单色图标取自 GPUI Kit 的 Lucide 集（另加 23 个追加图标）。
+
+双色图标是 `src/icons/` 下 10 个模板：工具栏 5 个 20 px 线性图标（上传文件、上传文件夹、下载、重命名、删除）取自 Tabler Icons，粘贴、新建与下拉的 5 个小图标取自 Bootstrap Icons；模板用 `{main}` / `{accent}` 占位，运行时拆成两层叠加，可切换正常、禁用、危险三种配色。
+
+文件与文件夹图标来自 Material Icon Theme（61 个：44 个文件类型、17 个分类文件夹），按原始绘制顺序把每种颜色拆成一层再逐层叠加；普通文件夹用 Fluent Emoji 的传统黄色打开文件夹双层图标。应用图标为蓝、深蓝、白三层叠加。各图标库均为 MIT 许可。
+
+## 界面结构与交互约定 [#interaction]
+
+### 窗口结构 [#layout]
+
+窗口固定为顶行标签栏加底部状态栏，中间按 `Screen` 分发五种页面：Home、Remote、RemotePending、Settings、WhatsNew。Home 是连接卡片列表。
+
+Remote 由 48 px 顶栏（导航按钮、面包屑或地址栏、筛选框、连接胶囊）、208 px 左侧导航（主目录、根目录、固定到快捷访问的路径）和白色主区组成；主区依次是 52 px 工具栏、30 px 表头与 `uniform_list` 文件列表。Settings 自带 208 px 分类导航。
+
+状态栏在所有页面常驻；底部抽屉（传输 / 日志两页）浮在状态栏上方，打开时状态栏上移兼作抽屉头。
+
+### 结构图 [#diagram] [toc]
+
+<RfmDocsDiagram
+  id="diagram"
+  src="/rfm/docs/ui.svg"
+  alt="图 1 · RFM 窗口结构与弹层叠加顺序"
+  caption="图 1 · RFM 窗口结构与弹层叠加顺序"
+/>
+
+### 快捷键 [#shortcuts]
+
+键盘处理集中在根元素，顺序是：新建下拉的上下键与回车 → 标签页快捷键 → Esc → 远程视图快捷键。菜单、连接对话框、主机指纹弹窗、删除或粘贴确认、行内编辑与地址栏编辑打开时，标签页与远程快捷键都不响应；文本框获得焦点时远程快捷键也不响应；设置页内 Tab 与 Shift+Tab 在可聚焦行之间移动焦点。
+
+| 范围 | 快捷键 | 动作 |
+| --- | --- | --- |
+| 标签页 | Ctrl+T / Ctrl+W | 新建标签（跟随当前连接）/ 关闭当前标签 |
+| 标签页 | Ctrl+Tab / Ctrl+Shift+Tab | 下一个 / 上一个标签 |
+| 标签页 | Ctrl+1…8 / Ctrl+9 | 第 1…8 个标签 / 最后一个标签 |
+| 远程 | Ctrl+L 或 Alt+D | 编辑地址栏 |
+| 远程 | Ctrl+F / Ctrl+J | 聚焦筛选框 / 开关传输抽屉 |
+| 远程 | Alt+←、Alt+→、Alt+↑、Backspace | 后退、前进、上一级、后退 |
+| 远程 | Enter / F2 / Delete | 进入选中目录 / 行内重命名 / 删除 |
+| 远程 | Ctrl+U / Ctrl+Shift+U / Ctrl+D | 上传文件 / 上传文件夹 / 下载 |
+| 远程 | Ctrl+V / Ctrl+Shift+N / Ctrl+Shift+C | 粘贴本地文件 / 新建文件夹 / 复制远程路径 |
+| 远程 | Ctrl+A / F5 | 全选可见项 / 刷新目录 |
+| 全局 | Esc | 按层关闭最上层弹层（冲突 → 字体选择 → 日志筛选 → 菜单 → 主机指纹 → 更新确认 → 断开确认 → 删除确认 → 远程删除 → 粘贴确认 → 连接对话框 → 日志抽屉 → 地址栏 / 行内编辑 / 筛选 / 选择） |
+
+### 弹层与焦点 [#overlays]
+
+弹层按固定顺序挂到根元素：底部抽屉、拖入高亮、Toast、右键菜单与新建下拉、日志筛选、连接对话框、主机指纹弹窗、删除 / 粘贴 / 断开确认、冲突对话框、更新确认、字体选择。模态弹窗用 `modal_layer` 全窗遮挡并拦截背后点击；主机指纹、删除、粘贴、断开的确认弹窗默认焦点在取消或断开一侧，Enter 取消，变更的主机指纹要求两次点击才确认。
+
+Toast 固定在右下角，Success 与 Info 3.5 s 自动消失，Warning 与 Error 6 s，只有 Error 带关闭按钮；同时最多 4 条，超出丢弃最旧的，过期由 25 ms 轮询计时器清理（见[设计](/rfm/features/architecture/)）。
+
+文件列表有名称、大小、修改时间、权限、类型五列：权限列可在设置中隐藏，格式可选 rwx 或四位八进制。除类型外的列可三态排序（未选 → 升序 → 降序），文件夹始终在前，名称按 Windows 自然排序规则比较；列宽可拖动（48–1200 px，默认 400 / 92 / 136 / 108 / 88），排序与列宽都持久化到 `settings.json`。

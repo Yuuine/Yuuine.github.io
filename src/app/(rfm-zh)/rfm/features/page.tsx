@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import RfmFeaturesView from '@/views/rfm/RfmFeaturesView';
+import RfmDocsView from '@/views/rfm/RfmDocsView';
 import { rfmMetadata } from '@/views/rfm/meta';
 
 export const metadata: Metadata = rfmMetadata('zh', 'features');
 
 export default function RfmFeaturesPage() {
-  return <RfmFeaturesView locale="zh" />;
+  return <RfmDocsView locale="zh" slug="architecture" />;
 }

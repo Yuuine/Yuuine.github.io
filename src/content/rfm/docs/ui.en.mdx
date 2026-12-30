@@ -1,0 +1,140 @@
+---
+title: UI & design system
+description: "GPUI rendering basics, RFM Light design tokens, components and icons, window structure, shortcuts and overlay order."
+---
+
+RFM's UI is drawn natively by GPUI, with no WebView or Electron involved. The visual layer has a single light theme, RFM Light: its colors, radii and font families live in an embedded JSON file that is registered into GPUI Kit's global theme at startup, while the color and size constants used by custom-drawn views are collected in `src/ui/palette.rs`.
+
+## Rendering foundation [#rendering]
+
+`src/main.rs` opens the platform with `gpui_kit::application().with_assets(AppAssets)` and calls `open_window` to create the single root view `AppShell`. GPUI Kit 1.1.0 is the single entry point for GPUI 0.3.0; `gpui_kit::*` re-exports GPUI itself.
+
+The window uses client-side decorations (`TitleBar::window_options`): the title and the minimize, maximize and close buttons are drawn by the app as 32×32 buttons, with Windows keeping the native caption hit-test areas. The root element `rfm-root` owns `root_focus` and handles keyboard input and external file drops, and window corner radii come from `window_corner_radii`.
+
+Fonts are probed before `gpui_kit::init`: the DirectWrite backend panics when text is laid out in a family that is not installed, and the theme accepts only one family with no fallback list. A family counts as installed only when the family resolved by `resolve_font` equals the requested name. The UI family tries Microsoft YaHei UI, Segoe UI and Noto Sans SC in order; the monospace family tries Cascadia Mono and Consolas; if none is present the app falls back to `.SystemUIFont`.
+
+The probe result pre-seeds the global Theme (skipping the library's ~0.3 s missing-font probe), then replaces the font placeholders in the JSON and registers it. The UI and monospace families can later be changed from a dialog in Settings → Appearance; presets that are not installed are greyed out and disabled.
+
+Font sizes scale in 5 global levels: every text size and line height in the views passes through `font_px()`, which multiplies by the current ratio; `apply_font_scale` also updates GPUI Kit's base font sizes (14 for UI, 12 for monospace).
+
+```rust title="src/ui/font_scale.rs"
+/// Scale factors in per-mille for levels 1..=5 (12/13/14/15/16 relative to 13).
+const LEVEL_SCALES_PER_MILLE: [u32; 5] = [923, 1000, 1077, 1154, 1231];
+
+/// Scales a logical pixel size by the current font level.
+pub(crate) fn font_px(size: f32) -> Pixels {
+    px(size * current_scale())
+}
+```
+
+| Level | Label | Ratio (‰) | Base size |
+| --- | --- | --- | --- |
+| 1 | Small | 923 | 12 px |
+| 2 (default) | Medium | 1000 | 13 px |
+| 3 | Large | 1077 | 14 px |
+| 4 | Extra large | 1154 | 15 px |
+| 5 | Largest | 1231 | 16 px |
+
+## RFM Light design system [#tokens]
+
+Light only: the theme in `themes/rfm-light.json` is named `RFM Light` with `mode` set to `light`, and once registered it is applied through `Theme::update`; if loading fails, the app falls back to GPUI Kit's default light theme and sets fonts and radii explicitly. The theme row on the Settings → Appearance page is a read-only control fixed to Light. GPUI Kit components read colors from the global theme, while custom-drawn views use the constants in `palette.rs`.
+
+| Token | Value | Role |
+| --- | --- | --- |
+| `PRIMARY` | #1676D2 | Accent (hover #1266B8, pressed #0F57A0) |
+| `PRIMARY_SOFT` | #E3F0FD | Selected-row background |
+| `WHITE` / `SECONDARY_BG` | #FFFFFF / #F7FAFD | Card surface / secondary surface, navigation background |
+| `BAR_BG` | #F2F6FB | Top bar, status bar, tab bar background |
+| `BORDER` / `DIVIDER` | #DCE5EF / #E9EFF5 | Border / divider |
+| `INPUT_BORDER` | #D5DFEB | Input outline |
+| `TEXT` / `TEXT_SECONDARY` | #1C2430 / #647082 | Primary text / secondary text |
+| `TEXT_DISABLED` | #A3AEBB | Disabled and placeholder |
+| `SUCCESS` | #15803D | Success |
+| `WARNING` / `WARNING_BG` | #B45309 / #FFF6E8 | Warning / warning background |
+| `DANGER` / `DANGER_BG` | #C0392B / #FDECEC | Danger / danger background |
+| `OVERLAY` | #0F172A3D | Modal overlay |
+
+Radii and layout sizes are fixed logical pixels: the theme sets `radius` 6, `radius.lg` 12 and window radius 12; custom controls use 10 for buttons, 14 for cards, 18 for modal cards and 8 for list rows.
+
+| Element | Size |
+| --- | --- |
+| Window | 1120×720 default, 1040×640 minimum |
+| Title / tab bar | 46 px (tabs 34 px high, at most 12, width 200 → 72 px) |
+| Remote top bar / toolbar | 48 px / 52 px |
+| Left navigation | 208 px (same in the remote view and Settings) |
+| Global status bar / file row | 24 px / 30 px |
+| Bottom drawer | 280 px default, draggable 140–1200 px |
+| Modal card | 560 px wide (connection dialog 500 / 590 px high) |
+
+<RfmDocsCallout title="Changing a color means changing two places">
+
+`themes/rfm-light.json` is the theme source that GPUI Kit components read; `palette.rs` is only a mirror of constants for custom-drawn views. A test asserts that every design token appears in the JSON, so both must be updated together.
+
+</RfmDocsCallout>
+
+## Component layer and icons [#components]
+
+GPUI Kit 1.1.0 bundles GPUI 0.3.0, gpui-base, gpui-component and the asset bundle behind one dependency.
+
+The UI capabilities RFM takes from it are `TitleBar` (window options and the tab-bar shell), `Input` and `InputState` (path input, filter box, inline rename, connection dialog), `Icon` / `IconName` (the default Lucide icon set) plus the 23 extra icons declared with `icon_assets!`, `Tooltip`, `Theme` and `ThemeRegistry`, and `window_corner_radii`; GPUI's own `uniform_list` backs the three virtual lists for files, transfers and logs.
+
+On top of that sits the internal component layer in `src/ui/components/` and the primitives in `widgets.rs`:
+
+| Module | Contents |
+| --- | --- |
+| `button.rs` | `BtnKind` (Primary / Secondary / Danger / DangerOutline), `btn`, `yang_btn`, `btn_disabled`, `icon_btn` |
+| `switch.rs` / `segmented.rs` | 36×20 switch (140 ms transition, focus ring); segmented control with a light-grey track |
+| `modal.rs` | `modal_layer` (blocks the whole window), `modal_card(width)` (18 px radius + shadow) |
+| `badge.rs` / `card.rs` / `icon_tile.rs` | Status badge; white rounded card; settings-row icon tile |
+| `widgets.rs` | `spinning_icon` (0.9 s per turn, 30 fps cap), `checkbox` (13 px), `radio` (14 px), `dot`, `layered_glyph`, `app_icon_logo` |
+
+All icons are embedded as SVG and fall into four groups by source. Single-color icons come from GPUI Kit's Lucide set (plus the 23 extra icons).
+
+The dual-tone icons are 10 templates under `src/icons/`: the 5 linear toolbar glyphs at 20 px (upload file, upload folder, download, rename, delete) come from Tabler Icons, and the 5 small icons for paste, new and dropdown from Bootstrap Icons; each template uses `{main}` / `{accent}` placeholders and is split into two stacked layers at runtime, with normal, disabled and danger color variants.
+
+File and folder icons come from Material Icon Theme (61 icons: 44 file types and 17 category folders), split into one layer per color in original paint order and stacked; plain folders use the classic yellow open-folder icon from Fluent Emoji as two layers. The app icon is three stacked layers in blue, navy and white. All of these icon libraries are MIT-licensed.
+
+## UI structure and interaction conventions [#interaction]
+
+### Window structure [#layout]
+
+The window always has a tab bar on top and a status bar at the bottom; the area between dispatches on `Screen` to five pages: Home, Remote, RemotePending, Settings and WhatsNew. Home is the connection-card list.
+
+Remote consists of a 48 px top bar (navigation buttons, breadcrumbs or path input, filter box, connection pill), a 208 px left navigation (home directory, root directory, paths pinned to quick access) and a white main area; the main area holds, in order, a 52 px toolbar, a 30 px header row and the `uniform_list` file list. Settings has its own 208 px category navigation.
+
+The status bar stays on every page; the bottom drawer (Transfer / Log pages) floats above it, and when open the status bar shifts up and doubles as the drawer header.
+
+### Structure diagram [#diagram] [toc]
+
+<RfmDocsDiagram
+  id="diagram"
+  src="/rfm/docs/ui.en.svg"
+  alt="Figure 1 · RFM window structure and overlay stacking order"
+  caption="Figure 1 · RFM window structure and overlay stacking order"
+/>
+
+### Shortcuts [#shortcuts]
+
+Keyboard handling lives on the root element, in this order: arrow keys and Enter on the New dropdown → tab shortcuts → Esc → remote-view shortcuts. While a menu, connection dialog, host-key modal, delete or paste confirmation, inline editor or path editor is open, neither tab nor remote shortcuts respond; while a text box has focus, remote shortcuts do not respond either. On the Settings tab, Tab and Shift+Tab move focus between focusable rows.
+
+| Scope | Shortcut | Action |
+| --- | --- | --- |
+| Tabs | Ctrl+T / Ctrl+W | New tab (following the current connection) / close current tab |
+| Tabs | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
+| Tabs | Ctrl+1…8 / Ctrl+9 | Tab 1…8 / last tab |
+| Remote | Ctrl+L or Alt+D | Edit the path bar |
+| Remote | Ctrl+F / Ctrl+J | Focus the filter box / toggle the transfer drawer |
+| Remote | Alt+←, Alt+→, Alt+↑, Backspace | Back, forward, up, back |
+| Remote | Enter / F2 / Delete | Open the selected directory / inline rename / delete |
+| Remote | Ctrl+U / Ctrl+Shift+U / Ctrl+D | Upload file / upload folder / download |
+| Remote | Ctrl+V / Ctrl+Shift+N / Ctrl+Shift+C | Paste local files / new folder / copy remote path |
+| Remote | Ctrl+A / F5 | Select all visible items / refresh the directory |
+| Global | Esc | Close the topmost layer (conflict → font picker → log filter → menu → host key → update confirm → disconnect confirm → delete confirm → remote delete → paste confirm → connection dialog → log drawer → path bar / inline edit / filter / selection) |
+
+### Overlays and focus [#overlays]
+
+Overlays attach to the root element in a fixed order: bottom drawer, drop highlight, toasts, context menu and New dropdown, log filter, connection dialog, host-key modal, delete / paste / disconnect confirms, conflict dialog, update confirm and font picker. Modal dialogs use `modal_layer` to cover the window and block clicks behind it; the host-key, delete, paste and disconnect confirmations put default focus on the cancel or disconnect side, so Enter cancels, and a changed host key requires two clicks to confirm.
+
+Toasts sit at the bottom right: Success and Info vanish after 3.5 s, Warning and Error after 6 s, and only Error has a close button; at most 4 are shown at once, dropping the oldest, and expiry is cleaned up by the 25 ms poll timer (see [Design](/rfm/en/features/architecture/)).
+
+The file list has five columns — name, size, modified time, permissions, kind: the permissions column can be hidden in Settings and formatted as rwx or four-digit octal. Every column except kind sorts in three states (none → ascending → descending), folders always come first, and names compare with the Windows natural sort rule; column widths can be dragged (48–1200 px, defaults 400 / 92 / 136 / 108 / 88), and sort and widths are both persisted to `settings.json`.

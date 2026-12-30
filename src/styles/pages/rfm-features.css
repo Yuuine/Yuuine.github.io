@@ -1,0 +1,98 @@
+/* ==========================================================================
+   RFM 功能介绍页 —— Tailwind v4 + shadcn/ui
+   仅由 features 路由的 layout 引入，不进入首页与文章区。
+   配色沿用 RFM 微站：中性浅灰底 + 白面板 + 墨色主按钮 + 单一 Windows 蓝强调色。
+   字体：root layout 的 Geist Sans / Geist Mono 变量。
+   ========================================================================== */
+
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+
+/* 只扫描功能页用到的源码：视图目录与 shadcn 组件目录 */
+@source "../../views/rfm";
+@source "../../components/ui";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), "Segoe UI", "Microsoft YaHei UI",
+    "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "Cascadia Mono", Consolas, ui-monospace,
+    "SFMono-Regular", monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.75rem;
+
+  --background: #f4f5f6;
+  --foreground: #141414;
+  --card: #ffffff;
+  --card-foreground: #141414;
+  --popover: #ffffff;
+  --popover-foreground: #141414;
+  --primary: #141414;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f2f5;
+  --secondary-foreground: #2a2f36;
+  --muted: #f0f2f5;
+  --muted-foreground: #5a626c;
+  --accent: #f0f2f5;
+  --accent-foreground: #141414;
+  --destructive: #d92d20;
+  --border: #e6e8ec;
+  --input: #d5d9df;
+  --ring: #0067c0;
+  --brand: #0067c0;
+  --brand-soft: #e8f1fb;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    scroll-padding-top: 5.25rem;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  a {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: #cfe3f7;
+    color: #141414;
+  }
+}

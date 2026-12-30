@@ -6,6 +6,7 @@ import {
   isTranslatedLocale,
   type TranslatedLocale,
 } from '@/lib/i18n';
+import { rfmDocsSource } from '@/lib/rfm-docs-source';
 import { SITE } from '@/lib/site';
 
 // 静态导出下，约定文件必须显式声明为静态，否则构建报错
@@ -89,8 +90,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [zhEntry, ...translatedEntries];
   });
 
-  // RFM 独立站：只有简体中文与英文两份，路径也不走 localeHref 的前缀规则
-  const rfmPages = [
+  // RFM 独立站：只有简体中文与英文两份，路径也不走 localeHref 的前缀规则。
+  // 技术文档的章节从内容源列出：architecture 是文档首页，其余 slug 各自一条路由。
+  const rfmPages: Array<Record<'zh-CN' | 'en', string>> = [
     {
       'zh-CN': `${SITE.url}/rfm/`,
       en: `${SITE.url}/rfm/en/`,
@@ -99,6 +101,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       'zh-CN': `${SITE.url}/rfm/features/`,
       en: `${SITE.url}/rfm/en/features/`,
     },
+    ...rfmDocsSource
+      .getPages('zh')
+      .filter((page) => page.slugs.length === 1 && page.slugs[0] !== 'architecture')
+      .map((page) => ({
+        'zh-CN': `${SITE.url}/rfm/features/${page.slugs[0]}/`,
+        en: `${SITE.url}/rfm/en/features/${page.slugs[0]}/`,
+      })),
   ];
   const rfmRoutes: MetadataRoute.Sitemap = rfmPages.flatMap((languages) =>
     Object.values(languages).map((url) => ({
