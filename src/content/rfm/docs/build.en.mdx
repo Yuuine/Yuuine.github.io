@@ -1,15 +1,22 @@
 ---
 title: Build, release & updates
 description: "The build and release pipeline, the three published artifacts and latest.json manifest, and the in-app update check, download, verification and install."
+updated: "2026-12-31"
 ---
 
-RFM is a single-crate Rust binary that ships only Windows x64 artifacts: the portable `RFM.exe` and the Inno Setup installer `RFM-Setup.exe`. Versioning, packaging and publishing are handled by release-plz and GitHub Actions; the in-app updater reads the `latest.json` attached to the same Release to check, download, verify and install updates.
+RFM is a single-crate Rust binary that ships only Windows x64 artifacts: the portable `RFM.exe` and the Inno Setup installer `RFM-Setup.exe`.
+
+Versioning, packaging and publishing are handled by release-plz and GitHub Actions; the in-app updater reads the `latest.json` attached to the same Release to check, download, verify and install updates.
 
 ## Build [#build]
 
-The build output is a single-file exe with no sibling DLLs: the CRT is statically linked, the entry declares the GUI subsystem, and the icon resource is embedded at compile time; the release profile only adjusts strip, thin LTO and codegen-units.
+The build output is a single-file exe with no sibling DLLs: the CRT is statically linked, the entry declares the GUI subsystem, and the icon resource is embedded at compile time. The release profile only adjusts strip, thin LTO and codegen-units.
 
-In the implementation, the toolchain file rust-toolchain.toml pins Rust to 1.100.1 (with rustfmt and clippy), and Cargo.toml declares edition 2024 and rust-version 1.100. The release target is Windows x64 MSVC; .cargo/config.toml sets `+crt-static` for that target, statically linking the Microsoft C runtime. Accordingly, the standalone exe audit requires a GUI PE subsystem, zero non-system DLL imports and zero sibling DLLs.
+<RfmDocsImpl source="rust-toolchain.toml · Cargo.toml · .cargo/config.toml · build.rs · scripts/package-release.ps1">
+
+The toolchain is pinned to Rust 1.100.1 (with rustfmt and clippy); edition is 2024 and rust-version is 1.100.
+
+The release target is Windows x64 MSVC, with `+crt-static` set for that target to statically link the Microsoft C runtime. Accordingly, the standalone exe audit requires a GUI PE subsystem, zero non-system DLL imports and zero sibling DLLs.
 
 `build.rs` does one thing: embed assets/app-icon.rc (icon resource ID 1) into the executable through embed-resource. GPUI's Windows backend loads icon resource ID 1 for the window class icon, so the taskbar, Alt+Tab and Explorer icons all come from this resource:
 
@@ -23,31 +30,57 @@ fn main() {
 }
 ```
 
-The release profile keeps just three switches: strip = "symbols", lto = "thin" and codegen-units = 1; optimization stays at the default level 3 and panic stays unwind. russh disables default features and enables only ring, flate2, key-rsa, key-ecdsa and key-encryption, covering RSA / ECDSA key login and passphrase-encrypted private keys.
+The release profile keeps just three switches: strip = "symbols", lto = "thin" and codegen-units = 1; optimization stays at the default level 3 and panic stays unwind.
 
-A local build starts with `cargo build --release --locked`. `scripts/package-release.ps1` produces dist/RFM.exe and dist/RFM-Setup.exe in one run: the version defaults to the value in Cargo.toml and is passed to Inno Setup 6's ISCC.exe as the `AppVersion` macro, which is required. Debug builds use a separate RemoteFileManager-dev data directory, isolated from the installed build.
+russh disables default features and enables only ring, flate2, key-rsa, key-ecdsa and key-encryption, covering RSA / ECDSA key login and passphrase-encrypted private keys.
+
+A local build starts with `cargo build --release --locked`. `scripts/package-release.ps1` produces dist/RFM.exe and dist/RFM-Setup.exe in one run: the version defaults to the value in Cargo.toml and is passed to Inno Setup 6's ISCC.exe as the `AppVersion` macro, which is required.
+
+Debug builds use a separate RemoteFileManager-dev data directory, isolated from the installed build.
+
+</RfmDocsImpl>
 
 ## CI and release [#ci]
 
-CI and release are two separate pipelines: `.github/workflows/ci.yml` runs formatting, static checks, unit tests, the release build and the exe audit on main and pull requests; `.github/workflows/release-plz.yml` runs on main, where release-plz produces the release PR and tag and a Windows job then packages, generates the manifest, uploads assets and promotes the draft Release.
+CI and release are two separate pipelines: `.github/workflows/ci.yml` runs formatting, static checks, unit tests, the release build and the exe audit on main and pull requests.
 
-In the implementation, the CI workflow's single job runs on windows-latest (45-minute limit): it installs Rust 1.100.1, caches cargo registry, git and target (keyed by the Cargo.lock hash), then runs format check, clippy (-D warnings), module-grouped unit tests, the release build, module-grouped E2E smoke tests against the release exe, the standalone exe audit and cargo audit.
+`.github/workflows/release-plz.yml` runs on main, where release-plz produces the release PR and tag and a Windows job then packages, generates the manifest, uploads assets and promotes the draft Release.
 
-The release workflow is triggered by pushes to main and chains three jobs:
+<RfmDocsImpl source=".github/workflows/ci.yml · .github/workflows/release-plz.yml · release-plz.toml">
+
+The CI workflow's single job runs on windows-latest (45-minute limit): it installs Rust 1.100.1, caches cargo registry, git and target (keyed by the Cargo.lock hash).
+
+It then runs format check, clippy (-D warnings), module-grouped unit tests, the release build, module-grouped E2E smoke tests against the release exe, the standalone exe audit and cargo audit.
+
+The release workflow is triggered by pushes to main and runs `release` first, then branches to `package` or `release-pr` depending on whether a new version was released:
 
 | Job | Runner | What it does |
 | --- | --- | --- |
-| release-pr | ubuntu-latest | Runs release-plz release-pr to create or update the release PR |
-| release | ubuntu-latest | Runs release-plz release; only when the release PR merges into main, creates the vX.Y.Z tag and a draft Release |
-| package | windows-latest | Checks the tag matches the Cargo.toml version, reruns checks and tests, packages, generates the manifest, uploads assets and publishes |
+| release | ubuntu-latest | Runs release-plz release; when the release PR merges into main, creates the vX.Y.Z tag and a draft Release and outputs released=true |
+| package | windows-latest | Only when released=true: checks the tag matches the Cargo.toml version, reruns checks and tests, packages, generates the manifest, uploads assets and publishes |
+| release-pr | ubuntu-latest | Only when nothing was released: runs release-plz release-pr to create or update the release PR, then verifies the version matches the latest tag or a release-plz PR is open |
 
-`release-plz.toml` sets git_only = true (not published to crates.io; the version is derived from git tags), release_always = false and git_release_draft = true. Both the tag and Release name use `v{{version}}`, and the Release body is the changelog. The release PR updates Cargo.toml, Cargo.lock and CHANGELOG.md; the changelog follows Keep a Changelog and Semantic Versioning.
+`release-plz.toml` sets git_only = true (not published to crates.io; the version is derived from git tags), release_always = false and git_release_draft = true.
 
-The package job installs Inno Setup 6, runs the packaging script, runs E2E against dist/RFM.exe, runs `scripts/check-exe.ps1` and `scripts/make-update-manifest.ps1`, uploads the three fixed-name assets with gh release upload, and finally turns the draft Release into the latest published one with gh release edit --draft=false --latest.
+Both the tag and Release name use `v{{version}}`, and the Release body is the changelog.
+
+The release PR updates Cargo.toml, Cargo.lock and CHANGELOG.md; the changelog follows Keep a Changelog and Semantic Versioning.
+
+The package job:
+
+1. Installs Inno Setup 6 and runs the packaging script.
+2. Runs E2E against dist/RFM.exe.
+3. Runs `scripts/check-exe.ps1` and `scripts/make-update-manifest.ps1`.
+4. Uploads the three fixed-name assets with gh release upload.
+5. Turns the draft Release into the latest published one with gh release edit --draft=false --latest.
+
+The final step of `release-pr` compares the Cargo.toml version with the latest `v*` tag: it passes only when they match or an open `release-plz-*` PR exists; otherwise it fails and says not to bump the version manually in an integration PR. Both Linux jobs check out with `fetch-tags: true`.
+
+</RfmDocsImpl>
 
 <RfmDocsCallout title="Release conditions">
 
-The tag must be exactly v plus the three-part version in Cargo.toml, otherwise the package job fails; until all of RFM.exe, RFM-Setup.exe and latest.json are uploaded, the Release stays a draft and the in-app updater cannot see it.
+The tag must be exactly v plus the three-part version in Cargo.toml, otherwise the package job fails; a regular PR that bumps the version without an open release-plz PR fails the `release-pr` verification. Until all of RFM.exe, RFM-Setup.exe and latest.json are uploaded, the Release stays a draft and the in-app updater cannot see it.
 
 </RfmDocsCallout>
 
@@ -56,7 +89,7 @@ The tag must be exactly v plus the three-part version in Cargo.toml, otherwise t
 <RfmDocsDiagram
   id="flow"
   src="/rfm/docs/build.en.svg"
-  alt="Figure 1 · From release pipeline to in-app update: main triggers the release-pr, release and package jobs; package creates the vX.Y.Z tag and a GitHub Release with RFM.exe, RFM-Setup.exe and latest.json; the app reads latest.json to check the version, the installed build downloads, verifies and launches the installer with runas, and the portable build only opens the Releases page"
+  alt="Figure 1 · From release pipeline to in-app update: main runs the release job first; when a new version is released (released=true) the package job packs, uploads RFM.exe, RFM-Setup.exe and latest.json and publishes the Release, otherwise the release-pr job bumps the version and opens a PR; the app reads latest.json to check the version, the installed build downloads, verifies and launches the silent installer with runas, and the portable build only opens the Releases page"
   caption="Figure 1 · From the release pipeline to in-app updates"
 />
 
@@ -64,7 +97,7 @@ The tag must be exactly v plus the three-part version in Cargo.toml, otherwise t
 
 Each release uploads three fixed-name assets — the portable build, the installer and the update manifest; the manifest records the version plus each artifact's URL, size and SHA-256, and the in-app updater verifies against the manifest only.
 
-In the implementation, artifacts are produced as in the table below; all three use fixed file names so GitHub's /releases/latest/download/ URLs always point at the latest published release.
+All three use fixed file names so GitHub's /releases/latest/download/ URLs always point at the latest published release.
 
 | Artifact | How it is produced | Purpose |
 | --- | --- | --- |
@@ -72,39 +105,83 @@ In the implementation, artifacts are produced as in the table below; all three u
 | RFM-Setup.exe | Compiled from installer/RFM.iss by Inno Setup | Installed build with uninstall entry and shortcuts |
 | latest.json | scripts/make-update-manifest.ps1 | In-app update manifest (schema 1) |
 
-Key settings in installer/RFM.iss: a fixed AppId, default install directory `{autopf}\RFM` (64-bit mode, x64compatible only, administrator privileges required); an RFM Start-menu shortcut, with the desktop shortcut as an optional task left unchecked by default; RFM launches as the original user after installation; the uninstall entry uses the exe icon; the installer uses LZMA2 ultra64, solid compression and the modern wizard. The version can only come from the packaging script through `AppVersion`.
+<RfmDocsImpl source="installer/RFM.iss · scripts/make-update-manifest.ps1">
 
-The manifest schema is fixed at 1 and contains version, tag, published_at, notes and assets.installer / assets.portable. Each asset records url, size and SHA-256; notes are taken from the matching version section of CHANGELOG.md; size and digest are computed by the script from the two actual artifacts in dist.
+Key settings in installer/RFM.iss: a fixed AppId, default install directory `{autopf}\RFM` (64-bit mode, x64compatible only, administrator privileges required).
+
+- An RFM Start-menu shortcut, with the desktop shortcut as an optional task left unchecked by default.
+- RFM launches as the original user after installation.
+- The uninstall entry uses the exe icon.
+- The installer uses LZMA2 ultra64, solid compression and the modern wizard.
+- The version can only come from the packaging script through `AppVersion`.
+
+The manifest schema is fixed at 1 and contains version, tag, published_at, notes and assets.installer / assets.portable.
+
+Each asset records url, size and SHA-256; notes are taken from the matching version section of CHANGELOG.md; size and digest are computed by the script from the two actual artifacts in dist.
+
+</RfmDocsImpl>
 
 For licensing, Cargo.toml sets publish = false and license = "MIT OR Apache-2.0"; the repository provides both LICENSE-MIT and LICENSE-APACHE and the user may pick either. The installer's publisher is Yuuine and its project URL points at the RFM repository on GitHub.
 
 ## In-app updates [#update]
 
-In-app updates are a state machine: background threads check, download and verify and report over an mpsc channel; the UI drains them in its 25 ms poll and offers the matching action; only the installed build downloads and runs the installer, while the portable build just opens the Releases page.
+In-app updates are a state machine: background threads check, download and verify and report over an mpsc channel; the UI drains them in its 25 ms poll and offers the matching action.
 
-In the implementation, the update card in Settings → About & updates is driven by `src/ui/update.rs`, with the state machine and background logic in `src/update/`. The background thread reports events over an mpsc channel, and the UI drains them in the 25 ms poll (see the polling mechanism in Design). States are Idle, Checking, Available or UpToDate, Downloading, Verifying, Ready and Error.
+Only the installed build downloads and runs the installer, while the portable build just opens the Releases page.
+
+<RfmDocsImpl source="src/ui/update.rs · src/update/">
+
+The update card in Settings → About & updates is driven by `src/ui/update.rs`, with the state machine and background logic in `src/update/`.
+
+The background thread reports events over an mpsc channel, and the UI drains them in the 25 ms poll (see the polling mechanism in Design). States are Idle, Checking, Available or UpToDate, Downloading, Verifying, Ready and Error.
+
+</RfmDocsImpl>
 
 ### Install-mode detection [#install-mode]
 
 At startup, the Inno Setup uninstall key decides whether the current exe is an installed or portable build: it reads InstallLocation under that key and compares it with the exe's directory — a match means installed, otherwise portable.
 
-In the implementation, the uninstall key is the fixed AppId plus the `_is1` suffix, checked across HKLM / HKCU and the 64 / 32-bit views (`src/update/install.rs`).
+<RfmDocsImpl source="src/update/install.rs">
+
+The uninstall key is the fixed AppId plus the `_is1` suffix, checked across HKLM / HKCU and the 64 / 32-bit views.
+
+</RfmDocsImpl>
 
 ### Check, download and verify [#check-verify]
 
-The update check only reads and validates `latest.json` from the latest Release, offering the update only when the version is higher than the built-in one; download applies to the installed build only — the installer is streamed into a `.part` file in the temp directory while SHA-256 is computed, renamed to the installer only when both size and digest match, and any failure deletes the partial file.
+The update check only reads and validates `latest.json` from the latest Release, offering the update only when the version is higher than the built-in one.
 
-In the implementation, the update check runs on the rfm-update-check background thread: WinHTTP reads `latest.json` over HTTPS (256 KiB response cap) and validates the schema, the three-part numeric version, the tag (must be v plus the version), release notes (at most 32K characters), asset URLs (must start with the Releases prefix and end with the expected file name), sizes (1 to 200 MiB) and SHA-256 (64 hexadecimal characters). Versions are compared numerically in three parts; only a version newer than the built-in one reaches Available.
+Download applies to the installed build only: the installer is streamed into a `.part` file in the temp directory while SHA-256 is computed, renamed to the installer only when both size and digest match, and any failure deletes the partial file.
+
+<RfmDocsImpl source="src/update/manifest.rs · src/update/download.rs">
+
+The update check runs on the rfm-update-check background thread: WinHTTP reads `latest.json` over HTTPS (256 KiB response cap).
+
+It validates the schema, the three-part numeric version, the tag (must be v plus the version), release notes (at most 32K characters), asset URLs (must start with the Releases prefix and end with the expected file name), sizes (1 to 200 MiB) and SHA-256 (64 hexadecimal characters).
+
+Versions are compared numerically in three parts; only a version newer than the built-in one reaches Available.
 
 ```rust title="src/update/manifest.rs"
-pub const MANIFEST_URL: &str = "https://github.com/Yuuine/RFM/releases/latest/download/latest.json";
-pub const RELEASES_PAGE_URL: &str = "https://github.com/Yuuine/RFM/releases/latest";
+pub const MANIFEST_URL: &str = concat!(
+    "https://github.com/Yuuine/RFM/releases/",
+    "latest/download/latest.json",
+);
+pub const RELEASES_PAGE_URL: &str =
+    "https://github.com/Yuuine/RFM/releases/latest";
 pub const MANIFEST_SCHEMA: u32 = 1;
 pub const MANIFEST_MAX_BYTES: u64 = 256 * 1024;
 pub const ASSET_MAX_BYTES: u64 = 200 * 1024 * 1024;
 ```
 
-The download runs on the rfm-update-download background thread (`src/update/download.rs`): it streams the installer into `updates\<version>\RFM-Setup.exe.part` in the temp directory while computing SHA-256 on the fly; receiving more bytes than the manifest declares, or ending with a size that does not match, fails immediately and deletes the `.part` file. After writing finishes the digest is compared: a mismatch deletes the file and reports a verification failure, a match atomically renames it to RFM-Setup.exe. The cancel flag is checked on every chunk; cancelling cleans up the `.part` file and returns to Available. A failed download keeps the manifest, so Retry download works without checking again.
+The download runs on the rfm-update-download background thread: it streams the installer into `updates\<version>\RFM-Setup.exe.part` in the temp directory while computing SHA-256 on the fly.
+
+Receiving more bytes than the manifest declares, or ending with a size that does not match, fails immediately and deletes the `.part` file.
+
+After writing finishes the digest is compared: a mismatch deletes the file and reports a verification failure, a match atomically renames it to RFM-Setup.exe.
+
+The cancel flag is checked on every chunk; cancelling cleans up the `.part` file and returns to Available. A failed download keeps the manifest, so Retry download works without checking again.
+
+</RfmDocsImpl>
 
 | Step | Installed | Portable |
 | --- | --- | --- |
@@ -112,4 +189,14 @@ The download runs on the rfm-update-download background thread (`src/update/down
 | Download | Download and verify RFM-Setup.exe in the temp directory | No download |
 | Install | Launch the verified installer with runas | Open the Releases page in the browser |
 
-Clicking Install & restart prompts for confirmation first if any transfer tasks are still active; once confirmed, it starts the verified installer through `ShellExecuteExW` with the runas verb and the arguments `/SILENT /CLOSEAPPLICATIONS /NORESTART`. On success it writes the manifest's version, publish time and release notes to `pending_whats_new` in settings, disconnects everything and quits the current process. On the new version's first start, if Show what's new is enabled and the notes are non-empty, the What's New tab opens once. If the installer fails to start (including the user cancelling UAC), the app stays on the current version and shows an error; a failed download only removes the `.part` file, and the app performs no version rollback.
+<RfmDocsImpl>
+
+Clicking Install & restart prompts for confirmation first if any transfer tasks are still active; once confirmed, it starts the verified installer through `ShellExecuteExW` with the runas verb and the arguments `/SILENT /CLOSEAPPLICATIONS /NORESTART`.
+
+On success it writes the manifest's version, publish time and release notes to `pending_whats_new` in settings, disconnects everything and quits the current process.
+
+On the new version's first start, if Show what's new is enabled and the notes are non-empty, the What's New tab opens once.
+
+If the installer fails to start (including the user cancelling UAC), the app stays on the current version and shows an error; a failed download only removes the `.part` file, and the app performs no version rollback.
+
+</RfmDocsImpl>

@@ -1,15 +1,22 @@
 ---
 title: 构建、发布与更新
 description: "构建与发布流水线、三个发布产物与 latest.json 清单，以及应用内更新的检查、下载、校验与安装。"
+updated: "2026-12-31"
 ---
 
-RFM 是单 crate 的 Rust 二进制程序，只发布 Windows x64 产物：便携版 `RFM.exe` 与 Inno Setup 安装包 `RFM-Setup.exe`。版本、打包与发布由 release-plz 和 GitHub Actions 完成；应用内更新读取同一 Release 附带的 `latest.json`，据此完成检查、下载、校验与安装。
+RFM 是单 crate 的 Rust 二进制程序，只发布 Windows x64 产物：便携版 `RFM.exe` 与 Inno Setup 安装包 `RFM-Setup.exe`。
+
+版本、打包与发布由 release-plz 和 GitHub Actions 完成；应用内更新读取同一 Release 附带的 `latest.json`，据此完成检查、下载、校验与安装。
 
 ## 构建 [#build]
 
-构建产物是不依赖同目录 DLL 的单文件 exe：静态链接 CRT、入口声明 GUI 子系统、图标资源在编译期嵌入；发布 profile 只调 strip、thin LTO 与 codegen-units 三项。
+构建产物是不依赖同目录 DLL 的单文件 exe：静态链接 CRT、入口声明 GUI 子系统、图标资源在编译期嵌入。发布 profile 只调 strip、thin LTO 与 codegen-units 三项。
 
-具体实现上，工具链文件 rust-toolchain.toml 将 Rust 固定为 1.100.1（含 rustfmt、clippy），Cargo.toml 声明 edition 2024 与 rust-version 1.100。发布目标为 Windows x64 MSVC；.cargo/config.toml 为该目标设置 `+crt-static`，静态链接 Microsoft C 运行时。独立 exe 审计据此要求 PE 子系统为 GUI、零非系统 DLL 导入、零同目录 DLL。
+<RfmDocsImpl source="rust-toolchain.toml · Cargo.toml · .cargo/config.toml · build.rs · scripts/package-release.ps1">
+
+工具链固定为 Rust 1.100.1（含 rustfmt、clippy）；edition 为 2024，rust-version 为 1.100。
+
+发布目标为 Windows x64 MSVC，并为该目标设置 `+crt-static`，静态链接 Microsoft C 运行时。独立 exe 审计据此要求 PE 子系统为 GUI、零非系统 DLL 导入、零同目录 DLL。
 
 `build.rs` 只做一件事：通过 embed-resource 把 assets/app-icon.rc（图标资源 ID 1）编入可执行文件。GPUI 的 Windows 后端按资源 ID 1 加载窗口类图标，任务栏、Alt+Tab 与资源管理器里的 exe 图标都来自这里：
 
@@ -23,31 +30,57 @@ fn main() {
 }
 ```
 
-发布 profile 只保留三项开关：strip = "symbols"、lto = "thin"、codegen-units = 1，优化级别保持默认 3、panic 保持 unwind。russh 关闭默认特性，只启用 ring、flate2、key-rsa、key-ecdsa、key-encryption，覆盖 RSA / ECDSA 密钥登录与口令加密私钥。
+发布 profile 只保留三项开关：strip = "symbols"、lto = "thin"、codegen-units = 1，优化级别保持默认 3、panic 保持 unwind。
 
-本地构建先执行 `cargo build --release --locked`。`scripts/package-release.ps1` 可一次产出 dist/RFM.exe 与 dist/RFM-Setup.exe：版本默认读自 Cargo.toml，调用 Inno Setup 6 的 ISCC.exe 时以 `AppVersion` 宏传入，缺失该宏会直接报错。debug 构建使用独立的 RemoteFileManager-dev 数据目录，与安装版隔离。
+russh 关闭默认特性，只启用 ring、flate2、key-rsa、key-ecdsa、key-encryption，覆盖 RSA / ECDSA 密钥登录与口令加密私钥。
+
+本地构建先执行 `cargo build --release --locked`。`scripts/package-release.ps1` 可一次产出 dist/RFM.exe 与 dist/RFM-Setup.exe：版本默认读自 Cargo.toml，调用 Inno Setup 6 的 ISCC.exe 时以 `AppVersion` 宏传入，缺失该宏会直接报错。
+
+debug 构建使用独立的 RemoteFileManager-dev 数据目录，与安装版隔离。
+
+</RfmDocsImpl>
 
 ## CI 与发布 [#ci]
 
-CI 与发布是两条独立流水线：`.github/workflows/ci.yml` 在 main 与拉取请求上负责格式、静态检查、单元测试、release 构建与 exe 审计；`.github/workflows/release-plz.yml` 在 main 上由 release-plz 生成发布 PR 与 tag，再由 Windows job 打包、生成清单、上传资产并把草稿 Release 转为正式版。
+CI 与发布是两条独立流水线：`.github/workflows/ci.yml` 在 main 与拉取请求上负责格式、静态检查、单元测试、release 构建与 exe 审计。
 
-具体实现上，CI 工作流的单 job 位于 windows-latest（限时 45 分钟）：安装 Rust 1.100.1，缓存 cargo registry、git 与 target（键含 Cargo.lock 哈希），随后依次执行格式检查、clippy（-D warnings）、按模块单元测试、release 构建、针对 release exe 的分模块 E2E 冒烟、独立 exe 审计与 cargo audit。
+`.github/workflows/release-plz.yml` 在 main 上由 release-plz 生成发布 PR 与 tag，再由 Windows job 打包、生成清单、上传资产并把草稿 Release 转为正式版。
 
-发布工作流由推送到 main 触发，三个 job 串成一条链：
+<RfmDocsImpl source=".github/workflows/ci.yml · .github/workflows/release-plz.yml · release-plz.toml">
+
+CI 工作流的单 job 位于 windows-latest（限时 45 分钟）：安装 Rust 1.100.1，缓存 cargo registry、git 与 target（键含 Cargo.lock 哈希）。
+
+随后依次执行格式检查、clippy（-D warnings）、按模块单元测试、release 构建、针对 release exe 的分模块 E2E 冒烟、独立 exe 审计与 cargo audit。
+
+发布工作流由推送到 main 触发：先运行 `release`，再按是否发布了新版本分到 `package` 或 `release-pr`。
 
 | Job | 运行环境 | 做的事 |
 | --- | --- | --- |
-| release-pr | ubuntu-latest | 运行 release-plz release-pr，创建或更新 release PR |
-| release | ubuntu-latest | 运行 release-plz release；仅当发布 PR 合入 main 时创建 vX.Y.Z tag 与 draft Release |
-| package | windows-latest | 校验 tag 与 Cargo.toml 版本一致，复跑检查与测试，打包、生成清单、上传资产并发布 |
+| release | ubuntu-latest | 运行 release-plz release；发布 PR 合入 main 时创建 vX.Y.Z tag 与 draft Release，并输出 released=true |
+| package | windows-latest | 仅当 released=true：校验 tag 与 Cargo.toml 版本一致，复跑检查与测试，打包、生成清单、上传资产并发布 |
+| release-pr | ubuntu-latest | 仅当未发布：运行 release-plz release-pr，创建或更新 release PR；末尾校验版本号与最新 tag 一致或存在打开的 release-plz PR |
 
-`release-plz.toml` 设置 git_only = true（不发布到 crates.io，版本由 git tag 推导）、release_always = false、git_release_draft = true，tag 与 Release 名都用 `v{{version}}`，Release 正文取 changelog。发布 PR 更新 Cargo.toml、Cargo.lock 与 CHANGELOG.md；变更日志遵循 Keep a Changelog 与语义化版本。
+`release-plz.toml` 设置 git_only = true（不发布到 crates.io，版本由 git tag 推导）、release_always = false、git_release_draft = true。
 
-package job 依次安装 Inno Setup 6、运行打包脚本、对 dist/RFM.exe 跑 E2E、运行 `scripts/check-exe.ps1` 与 `scripts/make-update-manifest.ps1`，再用 gh release upload 上传三个固定名资产，最后以 gh release edit --draft=false --latest 把草稿 Release 转为最新正式版。
+tag 与 Release 名都用 `v{{version}}`，Release 正文取 changelog。
+
+发布 PR 更新 Cargo.toml、Cargo.lock 与 CHANGELOG.md；变更日志遵循 Keep a Changelog 与语义化版本。
+
+package job 依次执行：
+
+1. 安装 Inno Setup 6 并运行打包脚本。
+2. 对 dist/RFM.exe 跑 E2E。
+3. 运行 `scripts/check-exe.ps1` 与 `scripts/make-update-manifest.ps1`。
+4. 用 gh release upload 上传三个固定名资产。
+5. 以 gh release edit --draft=false --latest 把草稿 Release 转为最新正式版。
+
+`release-pr` 末尾的校验 step 比较 Cargo.toml 版本与最新 `v*` tag：相等，或存在已打开的 `release-plz-*` PR 才通过；否则失败并提示不要在集成 PR 里手工改版本号。两个 Linux job 的 checkout 都设置 `fetch-tags: true`。
+
+</RfmDocsImpl>
 
 <RfmDocsCallout title="发布条件">
 
-tag 必须严格等于 v 加 Cargo.toml 中的三段版本号，否则 package job 直接失败；在 RFM.exe、RFM-Setup.exe 与 latest.json 全部上传之前，Release 保持 draft，应用内更新看不到它。
+tag 必须严格等于 v 加 Cargo.toml 中的三段版本号，否则 package job 直接失败；普通 PR 若改动版本号且没有打开的 release-plz PR，`release-pr` 的校验会失败。在 RFM.exe、RFM-Setup.exe 与 latest.json 全部上传之前，Release 保持 draft，应用内更新看不到它。
 
 </RfmDocsCallout>
 
@@ -56,7 +89,7 @@ tag 必须严格等于 v 加 Cargo.toml 中的三段版本号，否则 package j
 <RfmDocsDiagram
   id="flow"
   src="/rfm/docs/build.svg"
-  alt="图 1 · 从发布流水线到应用内更新：main 触发 release-pr、release 与 package 三个 job，package 生成 vX.Y.Z tag 与包含 RFM.exe、RFM-Setup.exe、latest.json 的 GitHub Release；应用读取 latest.json 检查版本，安装版下载校验后以 runas 启动安装器，便携版只打开 Releases 页面"
+  alt="图 1 · 从发布流水线到应用内更新：main 先触发 release job，发布新版本时（released=true）由 package 打包、上传 RFM.exe、RFM-Setup.exe、latest.json 三个产物并发布，否则由 release-pr 更新版本并开 PR；应用读取 latest.json 检查版本，安装版下载校验后以 runas 静默安装并退出，便携版只打开 Releases 页面"
   caption="图 1 · 从发布流水线到应用内更新"
 />
 
@@ -64,7 +97,7 @@ tag 必须严格等于 v 加 Cargo.toml 中的三段版本号，否则 package j
 
 每次发布上传三个固定名字的资产：便携版、安装包与更新清单；清单记录版本以及两个产物的 URL、大小与 SHA-256，应用内更新只按清单校验。
 
-具体实现上，产物来源见下表；三个资产都使用固定文件名，配合 GitHub 的 /releases/latest/download/ 地址，始终指向最新正式版。
+三个资产都使用固定文件名，配合 GitHub 的 /releases/latest/download/ 地址，始终指向最新正式版。
 
 | 产物 | 生成方式 | 用途 |
 | --- | --- | --- |
@@ -72,39 +105,81 @@ tag 必须严格等于 v 加 Cargo.toml 中的三段版本号，否则 package j
 | RFM-Setup.exe | Inno Setup 编译 installer/RFM.iss | 安装版，写入卸载信息与快捷方式 |
 | latest.json | scripts/make-update-manifest.ps1 | 应用内更新清单（schema 1） |
 
-安装脚本 installer/RFM.iss 的关键配置：固定 AppId，默认安装到 `{autopf}\RFM`（64 位模式，仅 x64compatible，需要管理员权限）；开始菜单创建 RFM 快捷方式，桌面快捷方式作为附加任务默认不勾选；安装完成后以原用户身份启动 RFM；卸载入口使用 exe 图标；安装包采用 LZMA2 ultra64 与固态压缩、modern 向导。版本号只能由打包脚本通过 `AppVersion` 传入。
+<RfmDocsImpl source="installer/RFM.iss · scripts/make-update-manifest.ps1">
 
-清单的 schema 固定为 1，字段包括 version、tag、published_at、notes 与 assets.installer / assets.portable。每个资产记录 url、size 与 SHA-256；notes 取 CHANGELOG.md 中对应版本的小节；大小与摘要由脚本读取 dist 中的两个实际产物后计算写入。
+安装脚本 installer/RFM.iss 的关键配置：固定 AppId，默认安装到 `{autopf}\RFM`（64 位模式，仅 x64compatible，需要管理员权限）。
+
+- 开始菜单创建 RFM 快捷方式，桌面快捷方式作为附加任务默认不勾选。
+- 安装完成后以原用户身份启动 RFM。
+- 卸载入口使用 exe 图标。
+- 安装包采用 LZMA2 ultra64 与固态压缩、modern 向导。
+- 版本号只能由打包脚本通过 `AppVersion` 传入。
+
+清单的 schema 固定为 1，字段包括 version、tag、published_at、notes 与 assets.installer / assets.portable。
+
+每个资产记录 url、size 与 SHA-256；notes 取 CHANGELOG.md 中对应版本的小节；大小与摘要由脚本读取 dist 中的两个实际产物后计算写入。
+
+</RfmDocsImpl>
 
 许可证方面，Cargo.toml 设置 publish = false 与 license = "MIT OR Apache-2.0"，仓库同时提供 LICENSE-MIT 与 LICENSE-APACHE，可任选其一。安装脚本的发布者为 Yuuine，项目地址指向 GitHub 上的 RFM 仓库。
 
 ## 应用内更新 [#update]
 
-应用内更新是一个状态机：后台线程负责检查、下载与校验，结果经 mpsc 通道上报，UI 在 25 ms 轮询中排空并给出对应操作；只有安装版会下载并运行安装器，便携版只打开 Releases 页面。
+应用内更新是一个状态机：后台线程负责检查、下载与校验，结果经 mpsc 通道上报，UI 在 25 ms 轮询中排空并给出对应操作。
 
-具体实现上，「设置 → 关于与更新」的更新卡片由 `src/ui/update.rs` 驱动，状态机与后台逻辑位于 `src/update/`。后台线程通过 mpsc 通道上报事件，UI 在每 25 ms 一次的轮询中排空（见《设计》的轮询机制），状态为 Idle、Checking、Available 或 UpToDate、Downloading、Verifying、Ready 与 Error。
+只有安装版会下载并运行安装器，便携版只打开 Releases 页面。
+
+<RfmDocsImpl source="src/ui/update.rs · src/update/">
+
+「设置 → 关于与更新」的更新卡片由 `src/ui/update.rs` 驱动，状态机与后台逻辑位于 `src/update/`。
+
+后台线程通过 mpsc 通道上报事件，UI 在每 25 ms 一次的轮询中排空（见《设计》的轮询机制），状态为 Idle、Checking、Available 或 UpToDate、Downloading、Verifying、Ready 与 Error。
+
+</RfmDocsImpl>
 
 ### 安装方式判定 [#install-mode]
 
 启动时通过 Inno Setup 写入的卸载键判断当前 exe 是安装版还是便携版：读取该键下的 InstallLocation，与当前 exe 所在目录比对，一致即安装版，否则便携版。
 
-具体实现上，卸载键由固定 AppId 加 _is1 后缀组成，同时检查 HKLM / HKCU 与 64 / 32 位视图（`src/update/install.rs`）。
+<RfmDocsImpl source="src/update/install.rs">
+
+卸载键由固定 AppId 加 _is1 后缀组成，同时检查 HKLM / HKCU 与 64 / 32 位视图。
+
+</RfmDocsImpl>
 
 ### 检查、下载与校验 [#check-verify]
 
-检查更新只读取并校验最新 Release 的 `latest.json`，版本号高于当前内置版本才进入可用状态；下载仅针对安装版：安装包流式写入临时目录的 `.part` 文件并边写边算 SHA-256，大小与摘要都匹配后才改名为安装器，任何一步失败都删除半成品。
+检查更新只读取并校验最新 Release 的 `latest.json`，版本号高于当前内置版本才进入可用状态。
 
-具体实现上，检查更新在后台线程 rfm-update-check 中执行：WinHTTP 以 HTTPS 读取 `latest.json`（响应上限 256 KiB），校验 schema、三段数字版本号、tag 必须为 v 加版本号、更新说明不超过 32K 字符、资产地址必须以 Releases 前缀开头并以对应文件名结尾、大小在 1 到 200 MiB 之间、SHA-256 为 64 位十六进制。版本按三段数字比较，大于当前内置版本才进入 Available。
+下载仅针对安装版：安装包流式写入临时目录的 `.part` 文件并边写边算 SHA-256，大小与摘要都匹配后才改名为安装器，任何一步失败都删除半成品。
+
+<RfmDocsImpl source="src/update/manifest.rs · src/update/download.rs">
+
+检查更新在后台线程 rfm-update-check 中执行：WinHTTP 以 HTTPS 读取 `latest.json`（响应上限 256 KiB）。
+
+校验项包括 schema、三段数字版本号、tag 必须为 v 加版本号、更新说明不超过 32K 字符、资产地址必须以 Releases 前缀开头并以对应文件名结尾、大小在 1 到 200 MiB 之间、SHA-256 为 64 位十六进制。
+
+版本按三段数字比较，大于当前内置版本才进入 Available。
 
 ```rust title="src/update/manifest.rs"
-pub const MANIFEST_URL: &str = "https://github.com/Yuuine/RFM/releases/latest/download/latest.json";
-pub const RELEASES_PAGE_URL: &str = "https://github.com/Yuuine/RFM/releases/latest";
+pub const MANIFEST_URL: &str = concat!(
+    "https://github.com/Yuuine/RFM/releases/",
+    "latest/download/latest.json",
+);
+pub const RELEASES_PAGE_URL: &str =
+    "https://github.com/Yuuine/RFM/releases/latest";
 pub const MANIFEST_SCHEMA: u32 = 1;
 pub const MANIFEST_MAX_BYTES: u64 = 256 * 1024;
 pub const ASSET_MAX_BYTES: u64 = 200 * 1024 * 1024;
 ```
 
-下载在后台线程 rfm-update-download 中执行（`src/update/download.rs`）：把安装包流式写入临时目录下 `updates\<version>\RFM-Setup.exe.part`，边写边计算 SHA-256；接收字节超过清单或最终大小不等于清单都立即失败并删除 `.part`。写入完成后比较摘要，不一致则删除文件并报告校验失败，一致则原子重命名为 RFM-Setup.exe。取消标志在每个数据块检查，取消后清理 `.part` 并回到 Available；下载失败会保留清单，可直接「重试下载」而无需重新检查。
+下载在后台线程 rfm-update-download 中执行：把安装包流式写入临时目录下 `updates\<version>\RFM-Setup.exe.part`，边写边计算 SHA-256。
+
+接收字节超过清单或最终大小不等于清单都立即失败并删除 `.part`。写入完成后比较摘要，不一致则删除文件并报告校验失败，一致则原子重命名为 RFM-Setup.exe。
+
+取消标志在每个数据块检查，取消后清理 `.part` 并回到 Available；下载失败会保留清单，可直接「重试下载」而无需重新检查。
+
+</RfmDocsImpl>
 
 | 步骤 | 安装版 | 便携版 |
 | --- | --- | --- |
@@ -112,4 +187,14 @@ pub const ASSET_MAX_BYTES: u64 = 200 * 1024 * 1024;
 | 下载 | 下载 RFM-Setup.exe 到临时目录并校验 | 不下载 |
 | 安装 | 以 runas 启动校验过的安装器 | 浏览器打开 Releases 页面 |
 
-点击「安装并重启」时，如果仍有未完成的传输任务会先弹出确认框；确认后通过 `ShellExecuteExW` 以 runas 动词启动安装器，参数为 `/SILENT /CLOSEAPPLICATIONS /NORESTART`。启动成功后把清单中的版本号、发布时间与更新说明写入设置项的 `pending_whats_new`，断开全部连接并退出当前进程；新版本首次启动时，若开启「显示新功能」且说明非空，就打开「新功能」标签页一次。安装器启动失败（包括用户取消 UAC）时停在当前版本并提示错误；下载失败只清理 `.part` 文件，应用不做版本回滚。
+<RfmDocsImpl>
+
+点击「安装并重启」时，如果仍有未完成的传输任务会先弹出确认框；确认后通过 `ShellExecuteExW` 以 runas 动词启动安装器，参数为 `/SILENT /CLOSEAPPLICATIONS /NORESTART`。
+
+启动成功后把清单中的版本号、发布时间与更新说明写入设置项的 `pending_whats_new`，断开全部连接并退出当前进程。
+
+新版本首次启动时，若开启「显示新功能」且说明非空，就打开「新功能」标签页一次。
+
+安装器启动失败（包括用户取消 UAC）时停在当前版本并提示错误；下载失败只清理 `.part` 文件，应用不做版本回滚。
+
+</RfmDocsImpl>

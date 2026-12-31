@@ -27,6 +27,16 @@ export interface RfmDocsCopy {
   zoomFit: string;
   zoomLevel: string;
   zoomControls: string;
+  /** 正文里「实现细节」折叠块的摘要标签 */
+  implDetails: string;
+  /** 标题下的元信息：{n} 替换为格式化后的字数 / 分钟数 */
+  wordsLabel: string;
+  minutesLabel: string;
+  updatedPrefix: string;
+  /** 章节页尾的上一章 / 下一章 */
+  prevChapter: string;
+  nextChapter: string;
+  pagerLabel: string;
 }
 
 export interface RfmCopy {
@@ -141,6 +151,13 @@ export const rfmCopy: Record<RfmLocale, RfmCopy> = {
       zoomFit: '适应窗口',
       zoomLevel: '缩放比例',
       zoomControls: '图片缩放控制',
+      implDetails: '实现细节',
+      wordsLabel: '{n} 字',
+      minutesLabel: '≈ {n} 分钟',
+      updatedPrefix: '更新于',
+      prevChapter: '上一章',
+      nextChapter: '下一章',
+      pagerLabel: '章节翻页',
     },
 
     footer: {
@@ -224,6 +241,13 @@ export const rfmCopy: Record<RfmLocale, RfmCopy> = {
       zoomFit: 'Fit to window',
       zoomLevel: 'Zoom level',
       zoomControls: 'Image zoom controls',
+      implDetails: 'Implementation details',
+      wordsLabel: '{n} words',
+      minutesLabel: '{n} min read',
+      updatedPrefix: 'Updated',
+      prevChapter: 'Previous chapter',
+      nextChapter: 'Next chapter',
+      pagerLabel: 'Chapter navigation',
     },
 
     footer: {

@@ -1,33 +1,46 @@
 ---
 title: 界面与设计系统
-description: "GPUI 渲染基础、RFM Light 设计 token、组件与图标、窗口结构、快捷键与弹层顺序。"
+description: "GPUI 渲染基础、RFM Light 设计 token、组件与图标、窗口结构、顶栏搜索与剪贴板粘贴、快捷键与弹层顺序。"
+updated: "2026-12-31"
 ---
 
-RFM 的界面由 GPUI 原生绘制，不经过 WebView 或 Electron。视觉层只有一套浅色主题 RFM Light，配色、圆角与字体族写在内嵌 JSON 中，启动时注册进 GPUI Kit 的全局主题；自绘视图的颜色与尺寸常量集中在 `src/ui/palette.rs`。界面固定为顶行标签栏、页面区与底部状态栏，弹层按固定顺序挂在根元素上，键盘输入集中由根元素统一处理。
+RFM 的界面由 GPUI 原生绘制，不经过 WebView 或 Electron。视觉层只有一套浅色主题 RFM Light，配色、圆角与字体族写在内嵌 JSON 中，启动时注册进 GPUI Kit 的全局主题；自绘视图用一份镜像常量。
+
+界面固定为顶行标签栏、页面区与底部状态栏，弹层按固定顺序挂在根元素上，键盘输入集中由根元素统一处理。
 
 ## 渲染基础 [#rendering]
 
-窗口从启动到绘制分三步：注册内嵌资源并打开单个根视图，在 GPUI 初始化之前探测可用字体并预置主题，所有视图里的文字尺寸按 5 档字号比例统一缩放；标题栏与窗口控制按钮由应用自绘，键盘焦点和外部文件拖入统一挂在根元素上。
+窗口从启动到绘制分三步：注册内嵌资源并打开单个根视图，在 GPUI 初始化之前探测可用字体并预置主题，所有视图里的文字尺寸按 5 档字号比例统一缩放。
 
-具体实现上（`src/main.rs`、`src/theme.rs`），`src/main.rs` 用 `gpui_kit::application().with_assets(AppAssets)` 打开平台，再以 `open_window` 创建单个根视图 `AppShell`。GPUI Kit 1.1.0 是 GPUI 0.3.0 的统一入口，`gpui_kit::*` 重导出 GPUI 本身。
+标题栏与窗口控制按钮由应用自绘，键盘焦点和外部文件拖入统一挂在根元素上。
+
+<RfmDocsImpl source="src/main.rs · src/theme.rs · src/ui/font_scale.rs">
+
+`src/main.rs` 用 `gpui_kit::application().with_assets(AppAssets)` 打开平台，再以 `open_window` 创建单个根视图 `AppShell`。GPUI Kit 1.1.0 是 GPUI 0.3.0 的统一入口，`gpui_kit::*` 重导出 GPUI 本身。
 
 窗口使用客户端标题栏（`TitleBar::window_options`）：标题与最小化、最大化、关闭按钮由应用自绘为 32×32 方钮，Windows 上保留原生 caption 命中区。根元素 `rfm-root` 持有 `root_focus`，统一处理键盘和外部文件拖入，四角圆角取自 `window_corner_radii`。
 
-字体在 `gpui_kit::init` 之前探测：DirectWrite 后端对未安装字族布局会 panic，而主题只接受一个字族、没有回退列表。`resolve_font` 解析出的 family 与请求名一致才算已安装；界面字族依次尝试 Microsoft YaHei UI、Segoe UI、Noto Sans SC，等宽字族依次尝试 Cascadia Mono、Consolas，全部缺失时退回 `.SystemUIFont`。
+字体在 `gpui_kit::init` 之前探测：DirectWrite 后端对未安装字族布局会 panic，而主题只接受一个字族、没有回退列表。
+
+`resolve_font` 解析出的 family 与请求名一致才算已安装；界面字族依次尝试 Microsoft YaHei UI、Segoe UI、Noto Sans SC，等宽字族依次尝试 Cascadia Mono、Consolas，全部缺失时退回 `.SystemUIFont`。
 
 探测结果先预置进全局 Theme（跳过库内约 0.3 s 的缺字体探测），再替换 JSON 里的字体占位符并注册。之后可在「设置 → 外观」的弹窗中改选界面与等宽字体，未安装的预设置灰不可选。
 
 字号全局分 5 档：视图中的文字尺寸与行高都经 `font_px()` 乘以当前比例；`apply_font_scale` 同时更新 GPUI Kit 的基础字号（界面 14、等宽 12）。
 
 ```rust title="src/ui/font_scale.rs"
-/// Scale factors in per-mille for levels 1..=5 (12/13/14/15/16 relative to 13).
-const LEVEL_SCALES_PER_MILLE: [u32; 5] = [923, 1000, 1077, 1154, 1231];
+/// Scale factors in per-mille for levels 1..=5
+/// (12/13/14/15/16 relative to 13).
+const LEVEL_SCALES_PER_MILLE: [u32; 5] =
+    [923, 1000, 1077, 1154, 1231];
 
 /// Scales a logical pixel size by the current font level.
 pub(crate) fn font_px(size: f32) -> Pixels {
     px(size * current_scale())
 }
 ```
+
+</RfmDocsImpl>
 
 | 档位 | 标签 | 比例（‰） | 基准字号 |
 | --- | --- | --- | --- |
@@ -41,12 +54,11 @@ pub(crate) fn font_px(size: f32) -> Pixels {
 
 视觉层只有一套浅色主题：颜色、圆角与字体族写入内嵌 JSON 注册为全局主题，GPUI Kit 组件从全局主题取色，自绘视图用 `palette.rs` 的镜像常量；任何改色都要同时改两处。
 
-具体实现上，`themes/rfm-light.json` 的主题名是 `RFM Light`，`mode` 为 `light`，注册成功后经 `Theme::update` 应用；加载失败时回退 GPUI Kit 默认浅色主题并显式设置字体与圆角。设置页「外观」的主题项是固定为「浅色」的只读控件，自绘视图直接使用 `src/ui/palette.rs` 的常量。
-
 | Token | 色值 | 用途 |
 | --- | --- | --- |
 | `PRIMARY` | #1676D2 | 主色（悬停 #1266B8、按下 #0F57A0） |
 | `PRIMARY_SOFT` | #E3F0FD | 选中行底色 |
+| `SELECTED_ROW_BORDER` | #000000 | 选中行 1 px 细边框 |
 | `WHITE` / `SECONDARY_BG` | #FFFFFF / #F7FAFD | 卡片面 / 次背景、导航底 |
 | `BAR_BG` | #F2F6FB | 顶栏、状态栏、标签栏底 |
 | `BORDER` / `DIVIDER` | #DCE5EF / #E9EFF5 | 边框 / 分割线 |
@@ -70,6 +82,14 @@ pub(crate) fn font_px(size: f32) -> Pixels {
 | 底部抽屉 | 默认 280 px，可拖 140–1200 px |
 | 模态卡片 | 宽 560 px（连接对话框高 500 / 590） |
 
+<RfmDocsImpl source="themes/rfm-light.json · src/ui/palette.rs">
+
+主题名是 `RFM Light`，`mode` 为 `light`，注册成功后经 `Theme::update` 应用；加载失败时回退 GPUI Kit 默认浅色主题并显式设置字体与圆角。
+
+设置页「外观」的主题项是固定为「浅色」的只读控件，自绘视图直接使用 `palette.rs` 的常量。
+
+</RfmDocsImpl>
+
 <RfmDocsCallout title="改色要同时改两处">
 
 `themes/rfm-light.json` 是 GPUI Kit 组件读取的主题来源，`palette.rs` 只是自绘视图的镜像常量；测试会断言全部设计 token 都出现在 JSON 里，两处必须同步修改。
@@ -78,33 +98,58 @@ pub(crate) fn font_px(size: f32) -> Pixels {
 
 ## 组件层与图标 [#components]
 
-界面控件分三层：GPUI Kit 提供窗口外壳、输入框、图标集与主题等通用能力，`src/ui/components/` 与 `widgets.rs` 封装按钮、开关、弹窗卡片等内部控件，图标全部内嵌为 SVG 并按来源分层叠加。
+界面控件分三层：GPUI Kit 提供窗口外壳、输入框、图标集与主题等通用能力；`src/ui/components/` 与 `widgets.rs` 封装按钮、开关、弹窗卡片等内部控件；图标全部内嵌为 SVG 并按来源分层叠加。
 
-具体实现上，GPUI Kit 1.1.0 以单个依赖组合 GPUI 0.3.0、gpui-base、gpui-component 与资源包。RFM 从它取用的界面能力有：`TitleBar`（窗口选项与标签栏外壳）、`Input` 与 `InputState`（地址栏、筛选框、行内重命名、连接对话框）、`Icon` / `IconName`（Lucide 默认图标集）及 `icon_assets!` 声明的 23 个追加图标、`Tooltip`、`Theme` 与 `ThemeRegistry`、`window_corner_radii`；GPUI 自身的 `uniform_list` 负责文件、传输、日志三处虚拟列表。
+<RfmDocsImpl source="src/ui/components/ · widgets.rs · src/icons/ · src/assets.rs">
+
+GPUI Kit 1.1.0 以单个依赖组合 GPUI 0.3.0、gpui-base、gpui-component 与资源包。
+
+RFM 从它取用的界面能力有：
+
+- `TitleBar`（窗口选项与标签栏外壳）。
+- `Input` 与 `InputState`（地址栏、搜索框、行内重命名、连接对话框）。
+- `Icon` / `IconName`（Lucide 默认图标集）及 `icon_assets!` 声明的 24 个追加图标。
+- `Tooltip`、`Theme` 与 `ThemeRegistry`。
+- `window_corner_radii`。
+
+GPUI 自身的 `uniform_list` 负责文件、搜索、传输、日志四处虚拟列表。
 
 在此之上是 `src/ui/components/` 内部组件层与 `widgets.rs` 原语：
 
 | 模块 | 内容 |
 | --- | --- |
 | `button.rs` | `BtnKind`（Primary / Secondary / Danger / DangerOutline）、`btn`、`yang_btn`、`btn_disabled`、`icon_btn` |
-| `switch.rs` / `segmented.rs` | 36×20 开关（140 ms 切换动画、焦点环）；浅灰轨道分段控件 |
+| `switch.rs` / `segmented.rs` | 36×20 开关（140 ms 切换动画、焦点环）；共享分段控件（浅灰轨道、26 px 高、白色滑块，设置页与传输 / 日志抽屉共用，滑块以临界阻尼弹簧滑动，减少动态效果时直接吸附） |
+| `spinner.rs` | 统一旋转圆环指示器（270° 圆弧、0.9 s 一圈、上限 30 fps，减少动态效果时静止），连接、加载、搜索、删除与检查更新共用 |
 | `modal.rs` | `modal_layer`（全窗遮挡）、`modal_card(width)`（18 圆角 + 阴影） |
 | `badge.rs` / `card.rs` / `icon_tile.rs` | 状态徽章；白色圆角卡片；设置行图标块 |
-| `widgets.rs` | `spinning_icon`（0.9 s 一圈、上限 30 fps）、`checkbox`（13 px）、`radio`（14 px）、`dot`、`layered_glyph`、`app_icon_logo` |
+| `widgets.rs` | `checkbox`（13 px）、`radio`（14 px）、`dot`、`layered_glyph`、`app_icon_logo` |
 
-图标全部内嵌为 SVG，按来源分四类。单色图标取自 GPUI Kit 的 Lucide 集（另加 23 个追加图标）。双色图标是 `src/icons/` 下 10 个模板：工具栏 5 个 20 px 线性图标（上传文件、上传文件夹、下载、重命名、删除）取自 Tabler Icons，粘贴、新建与下拉的 5 个小图标取自 Bootstrap Icons；模板用 `{main}` / `{accent}` 占位，运行时拆成两层叠加，可切换正常、禁用、危险三种配色。
+图标全部内嵌为 SVG，按来源分四类。单色图标取自 GPUI Kit 的 Lucide 集（另加 24 个追加图标，新增的 `FolderTree` 用于递归搜索开关）。
 
-文件与文件夹图标来自 Material Icon Theme（61 个：44 个文件类型、17 个分类文件夹），按原始绘制顺序把每种颜色拆成一层再逐层叠加；普通文件夹用 Fluent Emoji 的传统黄色打开文件夹双层图标。应用图标为蓝、深蓝、白三层叠加。各图标库均为 MIT 许可。
+双色图标是 `src/icons/` 下 10 个模板：工具栏 5 个 20 px 线性图标（上传文件、上传文件夹、下载、重命名、删除）取自 Tabler Icons，粘贴、新建与下拉的 5 个小图标取自 Bootstrap Icons（粘贴图标同时用于工具栏、右键菜单与粘贴确认框）；模板用 `{main}` / `{accent}` 占位，运行时拆成两层叠加，可切换正常、禁用、危险三种配色。
+
+文件与文件夹图标来自 Material Icon Theme（63 个：44 个文件类型、19 个分类文件夹），按原始绘制顺序把每种颜色拆成一层再逐层叠加；分类映射覆盖中英文名，桌面、下载、文档、图片、视频、音乐等特殊目录有独立图标；普通文件夹用 Fluent Emoji 的传统黄色打开文件夹双层图标。
+
+应用图标为蓝、深蓝、白三层叠加。各图标库均为 MIT 许可。
+
+</RfmDocsImpl>
 
 ## 界面结构与交互约定 [#interaction]
 
-窗口固定为顶行标签栏加底部状态栏，中间按 `Screen` 分发给五种页面；键盘事件集中在根元素按固定优先级处理，弹层按固定顺序挂到根元素上，模态弹窗拦截背后点击，确认类弹窗的默认焦点落在取消一侧。
+窗口固定为顶行标签栏加底部状态栏，中间按 `Screen` 分发给五种页面。键盘事件集中在根元素按固定优先级处理，弹层按固定顺序挂到根元素上，模态弹窗拦截背后点击，确认类弹窗的默认焦点落在取消一侧。
 
 ### 窗口结构 [#layout]
 
 页面区按 `Screen` 分发五种页面：Home、Remote、RemotePending、Settings、WhatsNew，其中 Home 是连接卡片列表。
 
-Remote 由 48 px 顶栏（导航按钮、面包屑或地址栏、筛选框、连接胶囊）、208 px 左侧导航（主目录、根目录、固定到快捷访问的路径）和白色主区组成；主区依次是 52 px 工具栏、30 px 表头与 `uniform_list` 文件列表。Settings 自带 208 px 分类导航。状态栏在所有页面常驻；底部抽屉（传输 / 日志两页）浮在状态栏上方，打开时状态栏上移兼作抽屉头。
+Remote 由 48 px 顶栏、208 px 左侧导航与白色主区组成。顶栏从左到右是连接状态胶囊（固定在等宽槽位）、路径栏与 240 px 搜索框：路径栏左缘与下方主内容区对齐，面包屑按文本宽度排布，过长时从左侧省略并出现「…」按钮，点开可查看并跳转被省略的路径；点击空白处或地址进入编辑，失焦后恢复当前路径；连接胶囊里的「新建连接」改为打开首页连接列表标签页（已有则切换过去）。
+
+左侧导航列出主目录、根目录与固定到快捷访问的路径；固定项复用文件区图标并带完整路径提示，可上下拖动排序，顺序按配置保存在 `settings.json`。
+
+主区依次是 52 px 工具栏（新建 ▾、上传文件 / 上传文件夹 / 粘贴 / 下载 / 重命名 / 删除，右侧是显示隐藏文件与后退 / 前进 / 上一级 / 刷新导航组）、30 px 表头与 `uniform_list` 文件列表。Settings 自带 208 px 分类导航。
+
+状态栏在所有页面常驻：左侧显示可见项目数（关闭「显示隐藏文件」时不计隐藏项）与选中摘要，过滤时追加「找到 X / 共 Y 项」，递归搜索时居中显示搜索进度胶囊。底部抽屉（传输 / 日志两页）浮在状态栏上方，打开时独占滚轮与点击，状态栏上移兼作抽屉头。
 
 ### 结构图 [#diagram] [toc]
 
@@ -117,7 +162,9 @@ Remote 由 48 px 顶栏（导航按钮、面包屑或地址栏、筛选框、连
 
 ### 快捷键 [#shortcuts]
 
-键盘处理集中在根元素，顺序是：新建下拉的上下键与回车 → 标签页快捷键 → Esc → 远程视图快捷键。菜单、连接对话框、主机指纹弹窗、删除或粘贴确认、行内编辑与地址栏编辑打开时，标签页与远程快捷键都不响应；文本框获得焦点时远程快捷键也不响应；设置页内 Tab 与 Shift+Tab 在可聚焦行之间移动焦点。
+键盘处理集中在根元素，顺序是：新建下拉的上下键与回车 → 标签页快捷键 → Esc → 远程视图快捷键。
+
+菜单（含面包屑省略下拉）、连接对话框、主机指纹弹窗、删除或粘贴确认、行内编辑与地址栏编辑打开时，标签页与远程快捷键都不响应；文本框获得焦点时远程快捷键也不响应；设置页内 Tab 与 Shift+Tab 在可聚焦行之间移动焦点。
 
 | 范围 | 快捷键 | 动作 |
 | --- | --- | --- |
@@ -125,18 +172,54 @@ Remote 由 48 px 顶栏（导航按钮、面包屑或地址栏、筛选框、连
 | 标签页 | Ctrl+Tab / Ctrl+Shift+Tab | 下一个 / 上一个标签 |
 | 标签页 | Ctrl+1…8 / Ctrl+9 | 第 1…8 个标签 / 最后一个标签 |
 | 远程 | Ctrl+L 或 Alt+D | 编辑地址栏 |
-| 远程 | Ctrl+F / Ctrl+J | 聚焦筛选框 / 开关传输抽屉 |
+| 远程 | Ctrl+J | 开关传输抽屉 |
+| 搜索框 | Ctrl+F | 聚焦搜索框 |
+| 搜索框 | Enter / Esc | 选中第一个结果并回到列表 / 先清空查询并取消扫描，再按回到列表 |
 | 远程 | Alt+←、Alt+→、Alt+↑、Backspace | 后退、前进、上一级、后退 |
-| 远程 | Enter / F2 / Delete | 进入选中目录 / 行内重命名 / 删除 |
+| 远程 | Enter / F2 / Delete | 进入选中目录或打开选中的搜索结果 / 行内重命名 / 删除 |
 | 远程 | Ctrl+U / Ctrl+Shift+U / Ctrl+D | 上传文件 / 上传文件夹 / 下载 |
-| 远程 | Ctrl+V / Ctrl+Shift+N / Ctrl+Shift+C | 粘贴本地文件 / 新建文件夹 / 复制远程路径 |
-| 远程 | Ctrl+A / F5 | 全选可见项 / 刷新目录 |
-| 全局 | Esc | 按层关闭最上层弹层（冲突 → 字体选择 → 日志筛选 → 菜单 → 主机指纹 → 更新确认 → 断开确认 → 删除确认 → 远程删除 → 粘贴确认 → 连接对话框 → 日志抽屉 → 地址栏 / 行内编辑 / 筛选 / 选择） |
+| 远程 | Ctrl+V / Ctrl+Shift+N / Ctrl+Shift+C | 粘贴剪贴板中的本地文件或文件夹 / 新建文件夹 / 复制远程路径 |
+| 远程 | Ctrl+A / F5 | 全选当前列表项（含搜索结果）/ 刷新目录 |
+| 全局 | Esc | 按层关闭最上层弹层（冲突 → 字体选择 → 日志筛选 → 菜单 → 主机指纹 → 更新确认 → 断开确认 → 删除确认 → 远程删除 → 粘贴确认 → 连接对话框 → 日志抽屉 → 地址栏 / 行内编辑 / 搜索框（先清空查询）/ 选择） |
 
 ### 弹层与焦点 [#overlays]
 
-弹层按固定顺序挂到根元素：底部抽屉、拖入高亮、Toast、右键菜单与新建下拉、日志筛选、连接对话框、主机指纹弹窗、删除 / 粘贴 / 断开确认、冲突对话框、更新确认、字体选择。模态弹窗用 `modal_layer` 全窗遮挡并拦截背后点击；主机指纹、删除、粘贴、断开的确认弹窗默认焦点在取消或断开一侧，Enter 取消，变更的主机指纹要求两次点击才确认。
+弹层按固定顺序挂到根元素：底部抽屉、拖入高亮、Toast、右键菜单与新建 / 面包屑省略下拉、日志筛选、连接对话框、主机指纹弹窗、删除 / 粘贴 / 断开确认、冲突对话框、更新确认、字体选择。
 
-Toast 固定在右下角，Success 与 Info 3.5 s 自动消失，Warning 与 Error 6 s，只有 Error 带关闭按钮；同时最多 4 条，超出丢弃最旧的，过期由 25 ms 轮询计时器清理（见[设计](/rfm/features/architecture/)）。
+模态弹窗用 `modal_layer` 全窗遮挡并拦截背后点击；主机指纹、删除、粘贴、断开的确认弹窗默认焦点在取消或断开一侧，Enter 取消，变更的主机指纹要求两次点击才确认。粘贴确认卡片标题为「粘贴到远程文件夹」，列出目标目录与最多 5 个待上传条目（其余合并显示为「… 等 N 项」），并说明同名文件按冲突对话框处理。
 
-文件列表有名称、大小、修改时间、权限、类型五列：权限列可在设置中隐藏，格式可选 rwx 或四位八进制。除类型外的列可三态排序（未选 → 升序 → 降序），文件夹始终在前，名称按 Windows 自然排序规则比较；列宽可拖动（48–1200 px，默认 400 / 92 / 136 / 108 / 88），排序与列宽都持久化到 `settings.json`。
+Toast 固定在右下角，Success 与 Info 3.5 s 自动消失，Warning 与 Error 6 s，只有 Error 带关闭按钮；同时最多 4 条，超出丢弃最旧的。过期由 25 ms 轮询计时器清理（见[设计](/rfm/features/architecture/)）。
+
+文件列表有名称、大小、修改时间、权限、类型五列：权限列可在设置中隐藏，格式可选 rwx 或四位八进制。选中行与搜索结果行上下内缩 4 px、圆角 8，底色为 `PRIMARY_SOFT` 加 1 px 黑色细边框（`SELECTED_ROW_BORDER`）；未选中标签页为浅色底加边框（#E8EFF7 / #DDE7F2），与顶栏背景区分。
+
+除类型外的列可三态排序（未选 → 升序 → 降序），文件夹始终在前，名称按 Windows 自然排序规则比较。列宽可拖动（48–1200 px，默认 400 / 92 / 136 / 108 / 88），排序与列宽都持久化到 `settings.json`。标签页与快捷访问固定项的拖动排序规则一致：指针越过目标槽位中线才交换、每帧最多交换一次、拖动期间只改内存顺序，松手后一次性写入配置。
+
+### 搜索 [#search]
+
+搜索框常驻 Remote 顶栏右侧，默认只在当前目录做本地过滤，并在文件名中高亮命中片段；开启右侧的「包含子文件夹」后改为递归搜索，结果列表替换文件列表，以四列展示名称、位置、修改时间与大小。双击结果或选中后回车会跳到所在目录并高亮该条目。查询、范围与结果都是标签运行时状态，不写入配置。
+
+<RfmDocsImpl source="src/ui/search.rs · src/ui/remote.rs · src/sftp/search.rs">
+
+不同模式的发起与取消规则：
+
+- 当前目录：复用文件列表的本地过滤，不发后台请求；状态栏显示「找到 X / 共 Y 项」。
+- 递归模式：输入停止 250 ms 后发起 `StartSearch`；同一根目录下把查询继续收紧（新查询以旧查询开头，且上次快照是完整结果）时直接在本地收窄，不重新扫描；其它输入变化先 `CancelSearch` 旧扫描再重新防抖。
+- 取消：清空查询、切换范围、切换目录、刷新、断连与 Detach 都会取消在途扫描。搜索框内 Esc 先清空查询并取消扫描，查询已空时再按一次回到列表。
+- 进度：状态栏居中的胶囊在扫描中显示圆环指示器与「匹配 N 个 （显示前 M 个）已扫描 S 个项目」，命中超过前 2000 条快照上限时给出「显示前 2000 个」；失败时变为警告样式，列表区显示「搜索失败」与「重试搜索」。
+- 结果：四列为名称 / 位置 / 修改时间 / 大小；位置是相对搜索根的目录，根下条目显示「当前目录」。加载、无结果（含触到遍历限制的截断提示）与失败各有空状态；Ctrl / Shift 多选、Ctrl+A 全选结果，回车或双击跳到父目录并选中该条目。
+- 权限与限制：搜索进行中不能新建、重命名，但可继续选择与浏览已有结果；搜索只按名称子串（Unicode 小写比较）匹配，不搜索文件内容，也不跟随符号链接。
+
+</RfmDocsImpl>
+
+### 剪贴板粘贴 [#clipboard]
+
+从 Windows 资源管理器复制的本地文件与文件夹可在远程视图上传：按 Ctrl+V、点工具栏「粘贴」，或在右键菜单选「粘贴」（文件夹行是「粘贴到此文件夹」）。剪贴板只在触发时读取，文本与图片内容被忽略。确认弹窗列出条目与目标远程目录后再入队，并打开传输抽屉。
+
+<RfmDocsImpl source="src/ui/clipboard.rs · src/ui/remote.rs · src/ui/overlays.rs">
+
+- 读取：GPUI 的 Windows 剪贴板把 `CF_HDROP` 映射为 `ExternalPaths`，不需要额外的 Win32 依赖；只取文件路径，按小写路径去重，跳过空路径以及元数据读不到的项。
+- 状态：不在远程视图或文件对话框挂起时忽略触发；重连中提示「当前未连接，无法上传」；剪贴板为空提示「剪贴板为空或无法读取」，没有文件时提示「剪贴板中没有可粘贴的文件或文件夹」。
+- 确认：右键触发先关闭菜单；弹窗标题「粘贴到远程文件夹」，正文「将以下 N 个项目上传到：」，目标目录框显示完整路径（当前目录或所选文件夹），列表最多显示前 5 项，目录标「（文件夹）」，其余显示「… 等 N 项」，底部注明「确认后开始上传；同名文件将按冲突对话框处理。」；默认焦点在取消按钮。
+- 入队：确认后调用传输服务的 `enqueue_uploads`，每个条目各自成为一个上传根任务，记录 `transfer_paste items=N` 并打开抽屉的传输页；取消不产生任何任务。
+
+</RfmDocsImpl>

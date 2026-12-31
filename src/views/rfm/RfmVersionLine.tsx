@@ -7,7 +7,7 @@ import { RFM_CHANGELOG } from './links';
 import { FALLBACK_RELEASE, fetchLatestRelease, type LatestRelease } from './latestRelease';
 
 /**
- * 首屏版本信息行：v0.1.3 · 2026-12-28 · 平台 · 更新日志
+ * 首屏版本信息行：v0.1.4 · 2026-12-30 · 平台 · 更新日志
  * SSR 先渲染构建时快照，挂载后静默替换为最新 Release。
  */
 export default function RfmVersionLine({ locale }: { locale: RfmLocale }) {

@@ -10,6 +10,7 @@
     "preview": "npx --yes serve@latest out",
     "lint": "eslint",
     "translate": "node scripts/translate.mjs",
+    "diagrams": "node scripts/rfm-diagrams.mjs",
     "i18n:check": "node scripts/translate.mjs --check",
     "test:translate": "node --test scripts/code-i18n.test.mjs"
   },

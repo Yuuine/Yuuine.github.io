@@ -1,37 +1,58 @@
 ---
 title: Transfers & resume
 description: "The two-level transfer task model, chunk pipeline, task state machine, resume, conflict handling and retry backoff."
+updated: "2026-12-31"
 ---
 
-Each tab's transfer work is owned by `TransferService`: files form a two-level model of root tasks and file items, and uploads and downloads run one at a time in enqueue order over the dedicated transfer channel. A file is first written to a `.rfmpart` temporary file in the same directory and renamed when complete; when the connection drops or an item fails, it stays so a reconnect or manual retry can continue from the bytes already written.
+Each tab's transfer work is owned by `TransferService`: files form a two-level model of root tasks and file items, and uploads and downloads run one at a time in enqueue order over the dedicated transfer channel.
+
+A file is first written to a `.rfmpart` temporary file in the same directory and renamed when complete; when the connection drops or an item fails, it stays so a reconnect or manual retry can continue from the bytes already written. Local files and folders pasted from the Windows clipboard enter the same queue: after confirmation each entry becomes its own upload root task.
 
 ## Scheduling & task model [#scheduling]
 
-Transfer work is organised in two levels: one enqueue call produces one batch and one root task; a single file is one item, while a folder is expanded into file items during preparation. Within a tab, root tasks are scheduled serially in enqueue order and only one file is moved at a time, with progress reported back to the UI as throttled snapshots.
+Transfer work is organised in two levels: one enqueue call produces one batch and one root task; a single file is one item, while a folder is expanded into file items during preparation.
 
-In the implementation, the UI holds the service handle and sends non-blocking commands, while one worker task runs on the background SSH thread; the two sides exchange messages over unbounded channels (see [Design](/rfm/en/features/), implemented in `src/transfer/service.rs`). Each tab has its own queue.
+Within a tab, root tasks are scheduled serially in enqueue order and only one file is moved at a time, with progress reported back to the UI as throttled snapshots.
 
 | Level | Id | Meaning |
 | --- | --- | --- |
 | Root task | `root_id` | One enqueued path: a single file, or a folder expanded recursively |
 | Item | `item_id` | One file row under the root task; a file task has a single item |
 
+<RfmDocsImpl source="src/transfer/service.rs">
+
+The UI holds the service handle and sends non-blocking commands, while one worker task runs on the background SSH thread; the two sides exchange messages over unbounded channels (see [Design](/rfm/en/features/)). Each tab has its own queue.
+
 Ids are allocated monotonically by the worker; conflict replies carry `root_id` and `item_id` and locate the item. One enqueue call forms a batch whose root tasks share one apply-to-all policy.
 
-The worker loop waits on command messages and a 100 ms timer. Scheduling starts from the first unfinished root task and stops at one that is waiting to reconnect, waiting on a conflict, or already has an active item. The first time a root task is scheduled it enters the preparing stage: uploads walk the local folder recursively and create remote directories level by level, while downloads list remote directories with up to 8 concurrent listings and build the local directory tree; discovered item and byte counts are reported throttled to 100 ms. When the scan finishes the item list is created, and an empty-folder task is finalized right away.
+The worker loop waits on command messages and a 100 ms timer. Scheduling starts from the first unfinished root task and stops at one that is waiting to reconnect, waiting on a conflict, or already has an active item.
+
+The first time a root task is scheduled it enters the preparing stage: uploads walk the local folder recursively and create remote directories level by level, while downloads list remote directories with up to 8 concurrent listings and build the local directory tree.
+
+Discovered item and byte counts are reported throttled to 100 ms. When the scan finishes the item list is created, and an empty-folder task is finalized right away.
+
+</RfmDocsImpl>
 
 ## Upload & download pipeline [#pipeline]
 
-Each item goes through four steps in a fixed order: check the target conflict, validate the source snapshot and resume offset, move data, and rename the temporary file to the final target; uploads and downloads share 128 KiB chunks and differ in write direction and concurrency.
+Each item goes through four steps in a fixed order: check the target conflict, validate the source snapshot and resume offset, move data, and rename the temporary file to the final target. Uploads and downloads share 128 KiB chunks and differ in write direction and concurrency.
 
-In the implementation (`src/transfer/pipeline.rs`), the chunking parameters for uploads and downloads are:
+<RfmDocsImpl source="src/transfer/pipeline.rs">
+
+The chunking parameters for uploads and downloads are:
 
 | Direction | Temporary file | Transfer strategy |
 | --- | --- | --- |
 | Upload | Remote, same directory as target, `.rfmpart` appended to the file name | 128 KiB chunks, ordered write window; at most 8 unacknowledged chunks and at most 1 MiB in flight |
 | Download | Local, same directory as target, `.rfmpart` appended to the file name | 128 KiB chunks, up to 8 concurrent read requests, reordered by sequence and written from the contiguous prefix |
 
-As each chunk completes, the pipeline reports the cumulative byte count and the worker adds it to both the item and the root task. Speed is sampled every 500 ms from the byte delta over a sliding window of about 1 s; after 1.2 s without progress the window is cleared. Remaining time is the remaining bytes divided by the speed, rounded up. Zero-byte files also create an empty temporary file first and then rename it.
+As each chunk completes, the pipeline reports the cumulative byte count and the worker adds it to both the item and the root task.
+
+Speed is sampled every 500 ms from the byte delta over a sliding window of about 1 s; after 1.2 s without progress the window is cleared. Remaining time is the remaining bytes divided by the speed, rounded up.
+
+Zero-byte files also create an empty temporary file first and then rename it.
+
+</RfmDocsImpl>
 
 ## States, events & progress [#states]
 
@@ -57,13 +78,25 @@ Root tasks and items share one set of states, which transition on scheduling, co
   caption="Figure 1 · Root task states and transitions"
 />
 
-In the implementation, a root task is finalized after all its items end: any failed item makes it `Failed`; a cancel request, or no completed items with at least one cancelled item, makes it `Canceled`; otherwise it is `Done`, with the number of cancelled items recorded in the note. A scan failure goes straight to `Failed`. Finalization sums failed and completed counts and clears speed and remaining time.
+<RfmDocsImpl>
 
-The worker coalesces UI updates with a dirty flag and keeps at least 100 ms between snapshots, so the UI receives `TransferEvent::Snapshot` at no more than about 10 Hz; a snapshot carries the task list, the pending conflict and the channel-ready flag. The UI drains events in its 25 ms poll (see [Design](/rfm/en/features/)). When an upload root task finishes as `Done`, the worker also sends `UploadCompleted` carrying the target remote directory; if the UI is showing that directory it refreshes the list.
+A root task is finalized after all its items end: any failed item makes it `Failed`; a cancel request, or no completed items with at least one cancelled item, makes it `Canceled`; otherwise it is `Done`, with the number of cancelled items recorded in the note.
+
+A scan failure goes straight to `Failed`. Finalization sums failed and completed counts and clears speed and remaining time.
+
+The worker coalesces UI updates with a dirty flag and keeps at least 100 ms between snapshots, so the UI receives `TransferEvent::Snapshot` at no more than about 10 Hz; a snapshot carries the task list, the pending conflict and the channel-ready flag.
+
+The UI drains events in its 25 ms poll (see [Design](/rfm/en/features/)).
+
+When an upload root task finishes as `Done`, the worker also sends `UploadCompleted` carrying the target remote directory; if the UI is showing that directory it refreshes the list.
+
+</RfmDocsImpl>
 
 ## Resume, conflicts & retries [#resume]
 
-Resume relies only on the `.rfmpart` temporary file next to the target, with no extra index; conflicts are caught before an item starts writing data and the user chooses overwrite, skip, rename or cancel; after an error, whether to retry depends on its category — transient errors back off and retry automatically, connection errors wait for reconnect, and permanent errors fail immediately.
+Resume relies only on the `.rfmpart` temporary file next to the target, with no extra index; conflicts are caught before an item starts writing data and the user chooses overwrite, skip, rename or cancel.
+
+After an error, whether to retry depends on its category — transient errors back off and retry automatically, connection errors wait for reconnect, and permanent errors fail immediately.
 
 ### Resume & temporary files [#resume-part]
 
@@ -89,17 +122,33 @@ Resume keeps no extra metadata or index file: if the source size or modification
     }
 ```
 
-Uploads seek the local source to the offset and write at the matching position in the remote temporary file; downloads issue remote reads from the offset and write at the matching position in the local temporary file. On completion the file is renamed: uploads try an atomic rename first and, failing that, delete the existing target (file or directory tree) and rename again; downloads delete the existing target before renaming.
+<RfmDocsImpl source="src/transfer/pipeline.rs">
+
+Uploads seek the local source to the offset and write at the matching position in the remote temporary file; downloads issue remote reads from the offset and write at the matching position in the local temporary file.
+
+On completion the file is renamed: uploads try an atomic rename first and, failing that, delete the existing target (file or directory tree) and rename again; downloads delete the existing target before renaming.
 
 When an item is skipped, cancelled or finally fails, a background task removes its temporary file; it is kept during retry waits, pending conflicts and the waiting-for-reconnect state. Removing a root task or clearing finished tasks cleans up temporary files only for items that did not succeed.
 
-When the channel drops, unfinished root tasks enter `WaitingReconnect`, the channel handle is cleared and a running scan is aborted; tasks whose preparation was not finished scan again after reconnect. After a successful reconnect the UI resends `Command::OpenTransferSftp` (10 s timeout); the SSH service opens another SFTP channel on the same connection and hands the new session over a oneshot. If the profile is unchanged, waiting items return to the queue; if the tab has switched profiles, those tasks fail with connection lost. On a user disconnect or a reconnect failure, unfinished tasks are marked failed and keep their `.rfmpart` files for manual retry.
+When the channel drops, unfinished root tasks enter `WaitingReconnect`, the channel handle is cleared and a running scan is aborted; tasks whose preparation was not finished scan again after reconnect.
+
+After a successful reconnect the UI resends `Command::OpenTransferSftp` (10 s timeout); the SSH service opens another SFTP channel on the same connection and hands the new session over a oneshot.
+
+If the profile is unchanged, waiting items return to the queue; if the tab has switched profiles, those tasks fail with connection lost. On a user disconnect or a reconnect failure, unfinished tasks are marked failed and keep their `.rfmpart` files for manual retry.
+
+</RfmDocsImpl>
 
 ### Conflict handling [#conflicts]
 
 The conflict check runs before an item writes data; the default policy is detect — if the target exists, the root task is parked and the conflict is handed to the UI, which continues once the user replies; apply-to-all reuses the choice for the rest of the batch.
 
-In the implementation, the worker marks the item `ConflictPending`, parks the root task, and creates a prompt with the name, source and target size, modification time, and whether the target is a directory; a directory target carries a type-mismatch flag. The UI replies with `ResolveConflict` using `root_id` and `item_id`; the options are below. With apply-to-all selected, later conflicts in the same batch follow the same choice, and the record is dropped once the batch ends.
+<RfmDocsImpl>
+
+The worker marks the item `ConflictPending`, parks the root task, and creates a prompt with the name, source and target size, modification time, and whether the target is a directory; a directory target carries a type-mismatch flag.
+
+The UI replies with `ResolveConflict` using `root_id` and `item_id`; the options are below. With apply-to-all selected, later conflicts in the same batch follow the same choice, and the record is dropped once the batch ends.
+
+</RfmDocsImpl>
 
 | Choice | Behaviour |
 | --- | --- |
@@ -131,6 +180,10 @@ ErrorCategory::Transient if rt.attempts < RETRY_DELAYS_MS.len() as u8 => {
     root.task.note = Some(format!("重试中（第 {} 次）…", rt.attempts));
 ```
 
-Each item has its own attempt counter. A transient error backs off for 1 s and then 3 s; the next scheduling pass after the delay reruns the item, resuming from the current temporary file size. After both retries are used up it fails. A successful item resets the counter to zero (`src/transfer/service.rs`).
+<RfmDocsImpl source="src/transfer/service.rs">
+
+Each item has its own attempt counter. A transient error backs off for 1 s and then 3 s; the next scheduling pass after the delay reruns the item, resuming from the current temporary file size. After both retries are used up it fails. A successful item resets the counter to zero.
 
 Manual retry applies only to failed root tasks or items: it sets the status back to `Queued` and zeroes the attempt counter, requeues failed items while leaving other items unchanged, and rescans a root task whose scan has not completed.
+
+</RfmDocsImpl>

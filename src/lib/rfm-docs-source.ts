@@ -25,6 +25,8 @@ const docs = defineDocs({
     schema: pageSchema.extend({
       /** 每篇文档必须写 frontmatter title（页面 h1 与侧栏标题都取它） */
       title: z.string(),
+      /** 更新时间（YYYY-MM-DD），显示在标题下方；改内容时同步更新 */
+      updated: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'updated 必须是 YYYY-MM-DD 格式的日期'),
     }),
   },
 });

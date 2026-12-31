@@ -1,33 +1,56 @@
 ---
 title: UI & design system
-description: "GPUI rendering basics, RFM Light design tokens, components and icons, window structure, shortcuts and overlay order."
+description: "GPUI rendering basics, RFM Light design tokens, components and icons, window structure, top-bar search and clipboard paste, shortcuts and overlay order."
+updated: "2026-12-31"
 ---
 
-RFM's UI is drawn natively by GPUI, with no WebView or Electron involved. The visual layer has a single light theme, RFM Light: its colors, radii and font families live in an embedded JSON file that is registered into GPUI Kit's global theme at startup, while the color and size constants used by custom-drawn views are collected in `src/ui/palette.rs`. The layout is fixed as a tab bar on top, a page area and a status bar at the bottom; overlays attach to the root element in a fixed order, and keyboard input is handled centrally on the root element.
+RFM's UI is drawn natively by GPUI, with no WebView or Electron involved.
+
+The visual layer has a single light theme, RFM Light: its colors, radii and font families live in an embedded JSON file that is registered into GPUI Kit's global theme at startup. Custom-drawn views use a mirror of those constants.
+
+The layout is fixed as a tab bar on top, a page area and a status bar at the bottom.
+
+Overlays attach to the root element in a fixed order, and keyboard input is handled centrally on the root element.
 
 ## Rendering foundation [#rendering]
 
-The window goes from startup to first paint in three steps: register embedded assets and open the single root view, probe installed fonts and pre-seed the theme before GPUI initialises, and scale every text size in the views through 5 global font levels; the title bar and window controls are drawn by the app, and keyboard focus and external file drops attach to the root element.
+The window goes from startup to first paint in three steps: register embedded assets and open the single root view, probe installed fonts and pre-seed the theme before GPUI initialises, and scale every text size in the views through 5 global font levels.
 
-In the implementation (`src/main.rs`, `src/theme.rs`), `src/main.rs` opens the platform with `gpui_kit::application().with_assets(AppAssets)` and calls `open_window` to create the single root view `AppShell`. GPUI Kit 1.1.0 is the single entry point for GPUI 0.3.0; `gpui_kit::*` re-exports GPUI itself.
+The title bar and window controls are drawn by the app, and keyboard focus and external file drops attach to the root element.
 
-The window uses client-side decorations (`TitleBar::window_options`): the title and the minimize, maximize and close buttons are drawn by the app as 32×32 buttons, with Windows keeping the native caption hit-test areas. The root element `rfm-root` owns `root_focus` and handles keyboard input and external file drops, and window corner radii come from `window_corner_radii`.
+<RfmDocsImpl source="src/main.rs · src/theme.rs · src/ui/font_scale.rs">
 
-Fonts are probed before `gpui_kit::init`: the DirectWrite backend panics when text is laid out in a family that is not installed, and the theme accepts only one family with no fallback list. A family counts as installed only when the family resolved by `resolve_font` equals the requested name. The UI family tries Microsoft YaHei UI, Segoe UI and Noto Sans SC in order; the monospace family tries Cascadia Mono and Consolas; if none is present the app falls back to `.SystemUIFont`.
+`src/main.rs` opens the platform with `gpui_kit::application().with_assets(AppAssets)` and calls `open_window` to create the single root view `AppShell`. GPUI Kit 1.1.0 is the single entry point for GPUI 0.3.0; `gpui_kit::*` re-exports GPUI itself.
 
-The probe result pre-seeds the global Theme (skipping the library's ~0.3 s missing-font probe), then replaces the font placeholders in the JSON and registers it. The UI and monospace families can later be changed from a dialog in Settings → Appearance; presets that are not installed are greyed out and disabled.
+The window uses client-side decorations (`TitleBar::window_options`): the title and the minimize, maximize and close buttons are drawn by the app as 32×32 buttons, with Windows keeping the native caption hit-test areas.
+
+The root element `rfm-root` owns `root_focus` and handles keyboard input and external file drops, and window corner radii come from `window_corner_radii`.
+
+Fonts are probed before `gpui_kit::init`: the DirectWrite backend panics when text is laid out in a family that is not installed, and the theme accepts only one family with no fallback list.
+
+A family counts as installed only when the family resolved by `resolve_font` equals the requested name.
+
+The UI family tries Microsoft YaHei UI, Segoe UI and Noto Sans SC in order. The monospace family tries Cascadia Mono and Consolas. If none is present the app falls back to `.SystemUIFont`.
+
+The probe result pre-seeds the global Theme (skipping the library's ~0.3 s missing-font probe), then replaces the font placeholders in the JSON and registers it.
+
+The UI and monospace families can later be changed from a dialog in Settings → Appearance; presets that are not installed are greyed out and disabled.
 
 Font sizes scale in 5 global levels: every text size and line height in the views passes through `font_px()`, which multiplies by the current ratio; `apply_font_scale` also updates GPUI Kit's base font sizes (14 for UI, 12 for monospace).
 
 ```rust title="src/ui/font_scale.rs"
-/// Scale factors in per-mille for levels 1..=5 (12/13/14/15/16 relative to 13).
-const LEVEL_SCALES_PER_MILLE: [u32; 5] = [923, 1000, 1077, 1154, 1231];
+/// Scale factors in per-mille for levels 1..=5
+/// (12/13/14/15/16 relative to 13).
+const LEVEL_SCALES_PER_MILLE: [u32; 5] =
+    [923, 1000, 1077, 1154, 1231];
 
 /// Scales a logical pixel size by the current font level.
 pub(crate) fn font_px(size: f32) -> Pixels {
     px(size * current_scale())
 }
 ```
+
+</RfmDocsImpl>
 
 | Level | Label | Ratio (‰) | Base size |
 | --- | --- | --- | --- |
@@ -39,14 +62,15 @@ pub(crate) fn font_px(size: f32) -> Pixels {
 
 ## RFM Light design system [#tokens]
 
-The visual layer has one light theme only: colors, radii and font families are written into an embedded JSON and registered as the global theme; GPUI Kit components read colors from the global theme, while custom-drawn views use the mirror constants in `palette.rs`; changing any color means changing both places.
+The visual layer has one light theme only: colors, radii and font families are written into an embedded JSON and registered as the global theme, and GPUI Kit components read colors from the global theme.
 
-In the implementation, the theme in `themes/rfm-light.json` is named `RFM Light` with `mode` set to `light`, and once registered it is applied through `Theme::update`; if loading fails, the app falls back to GPUI Kit's default light theme and sets fonts and radii explicitly. The theme row on the Settings → Appearance page is a read-only control fixed to Light, and custom-drawn views use the constants in `src/ui/palette.rs` directly.
+Custom-drawn views use the mirror constants in `palette.rs`; changing any color means changing both places.
 
 | Token | Value | Role |
 | --- | --- | --- |
 | `PRIMARY` | #1676D2 | Accent (hover #1266B8, pressed #0F57A0) |
 | `PRIMARY_SOFT` | #E3F0FD | Selected-row background |
+| `SELECTED_ROW_BORDER` | #000000 | 1 px selected-row border |
 | `WHITE` / `SECONDARY_BG` | #FFFFFF / #F7FAFD | Card surface / secondary surface, navigation background |
 | `BAR_BG` | #F2F6FB | Top bar, status bar, tab bar background |
 | `BORDER` / `DIVIDER` | #DCE5EF / #E9EFF5 | Border / divider |
@@ -70,6 +94,14 @@ Radii and layout sizes are fixed logical pixels: the theme sets `radius` 6, `rad
 | Bottom drawer | 280 px default, draggable 140–1200 px |
 | Modal card | 560 px wide (connection dialog 500 / 590 px high) |
 
+<RfmDocsImpl source="themes/rfm-light.json · src/ui/palette.rs">
+
+The theme is named `RFM Light` with `mode` set to `light`, and once registered it is applied through `Theme::update`; if loading fails, the app falls back to GPUI Kit's default light theme and sets fonts and radii explicitly.
+
+The theme row on the Settings → Appearance page is a read-only control fixed to Light, and custom-drawn views use the constants in `palette.rs` directly.
+
+</RfmDocsImpl>
+
 <RfmDocsCallout title="Changing a color means changing two places">
 
 `themes/rfm-light.json` is the theme source that GPUI Kit components read; `palette.rs` is only a mirror of constants for custom-drawn views. A test asserts that every design token appears in the JSON, so both must be updated together.
@@ -80,31 +112,60 @@ Radii and layout sizes are fixed logical pixels: the theme sets `radius` 6, `rad
 
 Controls are layered in three tiers: GPUI Kit supplies the window shell, inputs, icon set and theme; `src/ui/components/` and `widgets.rs` wrap internal controls such as buttons, switches and modal cards; and all icons are embedded as SVG and stacked by source.
 
-In the implementation, GPUI Kit 1.1.0 bundles GPUI 0.3.0, gpui-base, gpui-component and the asset bundle behind one dependency. The UI capabilities RFM takes from it are `TitleBar` (window options and the tab-bar shell), `Input` and `InputState` (path input, filter box, inline rename, connection dialog), `Icon` / `IconName` (the default Lucide icon set) plus the 23 extra icons declared with `icon_assets!`, `Tooltip`, `Theme` and `ThemeRegistry`, and `window_corner_radii`; GPUI's own `uniform_list` backs the three virtual lists for files, transfers and logs.
+<RfmDocsImpl source="src/ui/components/ · widgets.rs · src/icons/ · src/assets.rs">
+
+GPUI Kit 1.1.0 bundles GPUI 0.3.0, gpui-base, gpui-component and the asset bundle behind one dependency.
+
+RFM takes these UI capabilities from it:
+
+- `TitleBar` (window options and the tab-bar shell).
+- `Input` and `InputState` (path input, search box, inline rename, connection dialog).
+- `Icon` / `IconName` (the default Lucide icon set) plus the 24 extra icons declared with `icon_assets!`.
+- `Tooltip`, `Theme` and `ThemeRegistry`.
+- `window_corner_radii`.
+
+GPUI's own `uniform_list` backs the four virtual lists for files, search results, transfers and logs.
 
 On top of that sits the internal component layer in `src/ui/components/` and the primitives in `widgets.rs`:
 
 | Module | Contents |
 | --- | --- |
 | `button.rs` | `BtnKind` (Primary / Secondary / Danger / DangerOutline), `btn`, `yang_btn`, `btn_disabled`, `icon_btn` |
-| `switch.rs` / `segmented.rs` | 36×20 switch (140 ms transition, focus ring); segmented control with a light-grey track |
+| `switch.rs` / `segmented.rs` | 36×20 switch (140 ms transition, focus ring); shared segmented control (light-grey track, 26 px high, white pill, used by Settings and the Transfer / Log drawer; the pill slides with a critically damped spring and snaps under reduced motion) |
+| `spinner.rs` | Unified rotating ring spinner (270° arc, 0.9 s per turn, 30 fps cap, static under reduced motion), shared by connecting, loading, searching, deleting and update checks |
 | `modal.rs` | `modal_layer` (blocks the whole window), `modal_card(width)` (18 px radius + shadow) |
 | `badge.rs` / `card.rs` / `icon_tile.rs` | Status badge; white rounded card; settings-row icon tile |
-| `widgets.rs` | `spinning_icon` (0.9 s per turn, 30 fps cap), `checkbox` (13 px), `radio` (14 px), `dot`, `layered_glyph`, `app_icon_logo` |
+| `widgets.rs` | `checkbox` (13 px), `radio` (14 px), `dot`, `layered_glyph`, `app_icon_logo` |
 
-All icons are embedded as SVG and fall into four groups by source. Single-color icons come from GPUI Kit's Lucide set (plus the 23 extra icons). The dual-tone icons are 10 templates under `src/icons/`: the 5 linear toolbar glyphs at 20 px (upload file, upload folder, download, rename, delete) come from Tabler Icons, and the 5 small icons for paste, new and dropdown from Bootstrap Icons; each template uses `{main}` / `{accent}` placeholders and is split into two stacked layers at runtime, with normal, disabled and danger color variants.
+All icons are embedded as SVG and fall into four groups by source. Single-color icons come from GPUI Kit's Lucide set (plus the 24 extra icons; the new `FolderTree` backs the recursive-search toggle).
 
-File and folder icons come from Material Icon Theme (61 icons: 44 file types and 17 category folders), split into one layer per color in original paint order and stacked; plain folders use the classic yellow open-folder icon from Fluent Emoji as two layers. The app icon is three stacked layers in blue, navy and white. All of these icon libraries are MIT-licensed.
+The dual-tone icons are 10 templates under `src/icons/`: the 5 linear toolbar glyphs at 20 px (upload file, upload folder, download, rename, delete) come from Tabler Icons, and the 5 small icons for paste, new and dropdown from Bootstrap Icons (the paste glyph is also used in the toolbar, context menu and paste confirmation).
+
+Each template uses `{main}` / `{accent}` placeholders and is split into two stacked layers at runtime, with normal, disabled and danger color variants.
+
+File and folder icons come from Material Icon Theme (63 icons: 44 file types and 19 category folders), split into one layer per color in original paint order and stacked; the mapping covers Chinese and English names, so special folders such as Desktop, Downloads, Documents, Pictures, Videos and Music get their own icons; plain folders use the classic yellow open-folder icon from Fluent Emoji as two layers.
+
+The app icon is three stacked layers in blue, navy and white. All of these icon libraries are MIT-licensed.
+
+</RfmDocsImpl>
 
 ## UI structure and interaction conventions [#interaction]
 
-The window is fixed as a tab bar on top plus a status bar at the bottom, with the middle dispatching on `Screen` to five pages; keyboard events are handled on the root element in a fixed priority order, overlays attach to the root element in a fixed order, modal dialogs block clicks behind them, and confirmation dialogs put default focus on the cancel side.
+The window is fixed as a tab bar on top plus a status bar at the bottom, with the middle dispatching on `Screen` to five pages.
+
+Keyboard events are handled on the root element in a fixed priority order. Overlays attach to the root element in a fixed order, modal dialogs block clicks behind them, and confirmation dialogs put default focus on the cancel side.
 
 ### Window structure [#layout]
 
 The page area dispatches on `Screen` to five pages: Home, Remote, RemotePending, Settings and WhatsNew, with Home as the connection-card list.
 
-Remote consists of a 48 px top bar (navigation buttons, breadcrumbs or path input, filter box, connection pill), a 208 px left navigation (home directory, root directory, paths pinned to quick access) and a white main area; the main area holds, in order, a 52 px toolbar, a 30 px header row and the `uniform_list` file list. Settings has its own 208 px category navigation. The status bar stays on every page; the bottom drawer (Transfer / Log pages) floats above it, and when open the status bar shifts up and doubles as the drawer header.
+Remote consists of a 48 px top bar, a 208 px left navigation and a white main area. From left to right the top bar holds the connection pill (in a fixed-width slot), the path bar and a 240 px search box: the path bar's left edge lines up with the main content area below, breadcrumbs are measured by text width and omit leading segments behind a `…` button that opens the hidden segments to view or jump to; clicking blank space or the path enters edit mode, and losing focus restores the current path; “New Connection” in the connection pill now opens the Home connection list in a tab (switching to it if one exists).
+
+The left navigation lists the home directory, the root directory and paths pinned to quick access; pinned entries reuse the file-area icons with a full-path tooltip, can be dragged to reorder, and their order is saved per profile in `settings.json`.
+
+The main area holds, in order, a 52 px toolbar (New ▾, upload file / upload folder / paste / download / rename / delete, with the hidden-files toggle and back / forward / up / refresh group on the right), a 30 px header row and the `uniform_list` file list. Settings has its own 208 px category navigation.
+
+The status bar stays on every page: on the left it shows the visible item count (excluding hidden items when hidden files are off) and the selection summary, appends「找到 X / 共 Y 项」while filtering, and centers the search progress pill during recursive search. The bottom drawer (Transfer / Log pages) floats above it, blocks wheel scrolling and clicks when open, and the status bar shifts up and doubles as the drawer header.
 
 ### Structure diagram [#diagram] [toc]
 
@@ -117,7 +178,11 @@ Remote consists of a 48 px top bar (navigation buttons, breadcrumbs or path inpu
 
 ### Shortcuts [#shortcuts]
 
-Keyboard handling lives on the root element, in this order: arrow keys and Enter on the New dropdown → tab shortcuts → Esc → remote-view shortcuts. While a menu, connection dialog, host-key modal, delete or paste confirmation, inline editor or path editor is open, neither tab nor remote shortcuts respond; while a text box has focus, remote shortcuts do not respond either. On the Settings tab, Tab and Shift+Tab move focus between focusable rows.
+Keyboard handling lives on the root element, in this order: arrow keys and Enter on the New dropdown → tab shortcuts → Esc → remote-view shortcuts.
+
+While a menu (including the breadcrumb overflow dropdown), connection dialog, host-key modal, delete or paste confirmation, inline editor or path editor is open, neither tab nor remote shortcuts respond.
+
+While a text box has focus, remote shortcuts do not respond either; on the Settings tab, Tab and Shift+Tab move focus between focusable rows.
 
 | Scope | Shortcut | Action |
 | --- | --- | --- |
@@ -125,18 +190,56 @@ Keyboard handling lives on the root element, in this order: arrow keys and Enter
 | Tabs | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Tabs | Ctrl+1…8 / Ctrl+9 | Tab 1…8 / last tab |
 | Remote | Ctrl+L or Alt+D | Edit the path bar |
-| Remote | Ctrl+F / Ctrl+J | Focus the filter box / toggle the transfer drawer |
+| Remote | Ctrl+J | Toggle the transfer drawer |
+| Search box | Ctrl+F | Focus the search box |
+| Search box | Enter / Esc | Select the first result and return to the list / clear the query and cancel the scan, then return to the list on the next press |
 | Remote | Alt+←, Alt+→, Alt+↑, Backspace | Back, forward, up, back |
-| Remote | Enter / F2 / Delete | Open the selected directory / inline rename / delete |
+| Remote | Enter / F2 / Delete | Open the selected directory or search result / inline rename / delete |
 | Remote | Ctrl+U / Ctrl+Shift+U / Ctrl+D | Upload file / upload folder / download |
-| Remote | Ctrl+V / Ctrl+Shift+N / Ctrl+Shift+C | Paste local files / new folder / copy remote path |
-| Remote | Ctrl+A / F5 | Select all visible items / refresh the directory |
-| Global | Esc | Close the topmost layer (conflict → font picker → log filter → menu → host key → update confirm → disconnect confirm → delete confirm → remote delete → paste confirm → connection dialog → log drawer → path bar / inline edit / filter / selection) |
+| Remote | Ctrl+V / Ctrl+Shift+N / Ctrl+Shift+C | Paste local files or folders from the clipboard / new folder / copy remote path |
+| Remote | Ctrl+A / F5 | Select all items in the current list (including search results) / refresh the directory |
+| Global | Esc | Close the topmost layer (conflict → font picker → log filter → menu → host key → update confirm → disconnect confirm → delete confirm → remote delete → paste confirm → connection dialog → log drawer → path bar / inline edit / search box (clears the query first) / selection) |
 
 ### Overlays and focus [#overlays]
 
-Overlays attach to the root element in a fixed order: bottom drawer, drop highlight, toasts, context menu and New dropdown, log filter, connection dialog, host-key modal, delete / paste / disconnect confirms, conflict dialog, update confirm and font picker. Modal dialogs use `modal_layer` to cover the window and block clicks behind it; the host-key, delete, paste and disconnect confirmations put default focus on the cancel or disconnect side, so Enter cancels, and a changed host key requires two clicks to confirm.
+Overlays attach to the root element in a fixed order: bottom drawer, drop highlight, toasts, context menu and New / breadcrumb overflow dropdowns, log filter, connection dialog, host-key modal, delete / paste / disconnect confirms, conflict dialog, update confirm and font picker.
 
-Toasts sit at the bottom right: Success and Info vanish after 3.5 s, Warning and Error after 6 s, and only Error has a close button; at most 4 are shown at once, dropping the oldest, and expiry is cleaned up by the 25 ms poll timer (see [Design](/rfm/en/features/architecture/)).
+Modal dialogs use `modal_layer` to cover the window and block clicks behind it; the host-key, delete, paste and disconnect confirmations put default focus on the cancel or disconnect side, so Enter cancels, and a changed host key requires two clicks to confirm. The paste confirmation card is titled「粘贴到远程文件夹」, lists the target directory and up to 5 entries (the rest collapse into「… 等 N 项」), and notes that same-name files go through the conflict dialog.
 
-The file list has five columns — name, size, modified time, permissions, kind: the permissions column can be hidden in Settings and formatted as rwx or four-digit octal. Every column except kind sorts in three states (none → ascending → descending), folders always come first, and names compare with the Windows natural sort rule; column widths can be dragged (48–1200 px, defaults 400 / 92 / 136 / 108 / 88), and sort and widths are both persisted to `settings.json`.
+Toasts sit at the bottom right: Success and Info vanish after 3.5 s, Warning and Error after 6 s, and only Error has a close button; at most 4 are shown at once, dropping the oldest. Expiry is cleaned up by the 25 ms poll timer (see [Design](/rfm/en/features/architecture/)).
+
+The file list has five columns — name, size, modified time, permissions, kind: the permissions column can be hidden in Settings and formatted as rwx or four-digit octal. Selected file and search rows inset 4 px vertically with radius 8 and use a `PRIMARY_SOFT` fill plus a 1 px black border (`SELECTED_ROW_BORDER`); inactive tabs use a light background and border (#E8EFF7 / #DDE7F2) to stand out from the top bar.
+
+Every column except kind sorts in three states (none → ascending → descending), folders always come first, and names compare with the Windows natural sort rule.
+
+Column widths can be dragged (48–1200 px, defaults 400 / 92 / 136 / 108 / 88), and sort and widths are both persisted to `settings.json`. Tab and pinned-item drag reordering share one rule: swap only after crossing the target slot's midpoint, at most one swap per frame, keep the order in memory during the drag and persist once on release.
+
+### Search [#search]
+
+The search box sits permanently on the right of the Remote top bar. By default it only filters the current directory locally and highlights matching fragments in file names; turning on「包含子文件夹」at its right edge switches to recursive search, where the result list replaces the file list and shows four columns: name, location, modified time and size. Double-clicking a result, or pressing Enter on a selection, jumps to its directory and highlights the entry. The query, scope and results are per-tab runtime state and are never written to config.
+
+<RfmDocsImpl source="src/ui/search.rs · src/ui/remote.rs · src/sftp/search.rs">
+
+Starting and cancelling per mode:
+
+- Current directory: reuses the file list's local filter with no background request; the status bar shows「找到 X / 共 Y 项」.
+- Recursive: starts `StartSearch` 250 ms after typing stops; narrowing the query under the same root (the new query extends the old one and the last snapshot was complete) narrows locally without rescanning; any other input change cancels the old scan with `CancelSearch` and restarts the debounce.
+- Cancelling: clearing the query, changing scope, switching directory, refreshing, disconnecting and Detach all cancel an in-flight scan. Esc in the search box clears the query and cancels the scan first; pressing it again on an empty query returns to the list.
+- Progress: the centered status-bar pill shows the ring spinner and「匹配 N 个 （显示前 M 个）已扫描 S 个项目」while scanning, notes「显示前 2000 个」when matches exceed the 2000-hit snapshot cap, turns to the warning style on failure, and the list area shows「搜索失败」with「重试搜索」.
+- Results: four columns — name / location / modified time / size; location is the directory relative to the search root, with root-level hits shown as「当前目录」. Loading, empty (including a truncation hint when traversal limits are hit) and failed states each have an empty state; Ctrl / Shift multi-select and Ctrl+A select all results, and Enter or double-click jumps to the parent directory and selects the entry.
+- Limits: new folder and rename are unavailable while a search runs, but existing results can still be browsed and selected; search matches name substrings only (Unicode lowercase compare), never file contents, and never follows symlinks.
+
+</RfmDocsImpl>
+
+### Clipboard paste [#clipboard]
+
+Local files and folders copied in Windows Explorer can be uploaded from the remote view: press Ctrl+V, click Paste in the toolbar, or pick Paste in the context menu (on a folder row it is「粘贴到此文件夹」). The clipboard is read only when triggered, and text or image contents are ignored. A confirmation modal lists the entries and the target remote directory before anything is queued, then opens the transfer drawer.
+
+<RfmDocsImpl source="src/ui/clipboard.rs · src/ui/remote.rs · src/ui/overlays.rs">
+
+- Reading: GPUI's Windows clipboard maps `CF_HDROP` to `ExternalPaths`, so no extra Win32 dependency is needed; only file paths are taken, deduplicated by lowercase path, skipping empty paths and entries whose metadata cannot be read.
+- States: triggers are ignored outside the remote view or while a file dialog is pending; reconnecting shows「当前未连接，无法上传」; an empty clipboard shows「剪贴板为空或无法读取」, and no file entries shows「剪贴板中没有可粘贴的文件或文件夹」.
+- Confirmation: a context-menu trigger closes the menu first; the modal is titled「粘贴到远程文件夹」, says「将以下 N 个项目上传到：」, shows the target directory box with the full path (current directory or chosen folder) and lists at most the first 5 entries, marking folders「（文件夹）」and collapsing the rest into「… 等 N 项」, with the footer「确认后开始上传；同名文件将按冲突对话框处理。」; default focus sits on Cancel.
+- Enqueue: confirming calls the transfer service's `enqueue_uploads`, making each entry its own upload root task, logs `transfer_paste items=N` and opens the drawer on the Transfer page; cancelling creates no task.
+
+</RfmDocsImpl>

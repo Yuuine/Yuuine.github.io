@@ -65,7 +65,7 @@ html {
 /* ---------- 三栏布局（同一白底，无分栏底色） ---------- */
 .rfm-docs {
   display: grid;
-  grid-template-columns: 256px minmax(0, 740px) 224px;
+  grid-template-columns: 256px minmax(0, 688px) 224px;
   justify-content: center;
   column-gap: 56px;
   max-width: 1480px;
@@ -84,7 +84,7 @@ html {
 
 .rfm-docs__main {
   min-width: 0;
-  padding-top: 36px;
+  padding-top: 68px;
 }
 
 .rfm-docs__toc {
@@ -234,31 +234,34 @@ span.rfm-docs-nav__item.is-disabled {
    正文：markdown 渲染区
    ========================================================================== */
 .rfm-docs .md {
-  max-width: 740px;
+  max-width: 688px;
   margin: 0 auto;
 }
 
 .rfm-docs .md h1 {
-  margin: 0 0 14px;
-  font-size: 44px;
-  line-height: 1.14;
+  margin: 0 0 10px;
+  font-size: 40px;
+  line-height: 1.15;
   font-weight: 600;
   letter-spacing: -0.035em;
   color: var(--rd-ink);
 }
 
+/* 小节顶线：把相邻小节从视觉上切开，避免连续段落糊成一块 */
 .rfm-docs .md h2 {
-  margin: 56px 0 16px;
-  font-size: 27px;
-  line-height: 1.24;
+  margin: 52px 0 16px;
+  padding-top: 28px;
+  border-top: 1px solid var(--rd-line);
+  font-size: 25px;
+  line-height: 1.4;
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   color: var(--rd-ink);
 }
 
 .rfm-docs .md h3 {
-  margin: 38px 0 12px;
-  font-size: 19px;
+  margin: 36px 0 12px;
+  font-size: 20px;
   line-height: 1.4;
   font-weight: 600;
   letter-spacing: -0.012em;
@@ -267,23 +270,54 @@ span.rfm-docs-nav__item.is-disabled {
 
 .rfm-docs .md h4 {
   margin: 24px 0 8px;
-  font-size: 15.5px;
+  font-size: 17px;
   line-height: 1.45;
   font-weight: 600;
   color: var(--rd-ink);
 }
 
 .rfm-docs .md p {
-  margin: 0 0 22px;
-  font-size: 16.5px;
-  line-height: 1.85;
+  margin: 0 0 1.2em;
+  font-size: 17px;
+  line-height: 1.75;
   color: var(--rd-ink-2);
 }
 
-/* 首段（h1 之后的那段导语） */
-.rfm-docs .md h1 + p {
-  margin-bottom: 30px;
-  font-size: 18px;
+/* 标题下的元信息：图标 + 字数 / ≈ N 分钟 / 更新于 YYYY-MM-DD（项间距 18px，窄屏换行） */
+.rfm-docs .md .rfm-docs-chapter-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+  row-gap: 6px;
+  margin: 0 0 22px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--rd-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rfm-docs .md .rfm-docs-chapter-meta__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rfm-docs .md .rfm-docs-chapter-meta__icon {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--rd-ink-4);
+}
+
+.rfm-docs .md .rfm-docs-chapter-meta__value {
+  font-weight: 500;
+  color: var(--rd-ink-2);
+}
+
+/* 首段（章节页眉之后的那段导语） */
+.rfm-docs .md .rfm-docs-chapter-head + p {
+  margin-bottom: 28px;
+  font-size: 19px;
   line-height: 1.75;
   color: var(--rd-ink-3);
 }
@@ -308,7 +342,7 @@ span.rfm-docs-nav__item.is-disabled {
 
 .rfm-docs .md ul,
 .rfm-docs .md ol {
-  margin: 0 0 22px;
+  margin: 0 0 1.2em;
   padding-left: 22px;
   list-style: disc;
 }
@@ -318,9 +352,9 @@ span.rfm-docs-nav__item.is-disabled {
 }
 
 .rfm-docs .md li {
-  margin: 8px 0;
-  font-size: 16.5px;
-  line-height: 1.8;
+  margin: 4px 0;
+  font-size: 17px;
+  line-height: 1.75;
   color: var(--rd-ink-2);
 }
 
@@ -369,7 +403,7 @@ span.rfm-docs-nav__item.is-disabled {
   width: 100%;
   margin: 0;
   border-collapse: collapse;
-  font-size: 14.5px;
+  font-size: 15px;
 }
 
 .rfm-docs .md th,
@@ -384,7 +418,7 @@ span.rfm-docs-nav__item.is-disabled {
 .rfm-docs .md th {
   background: var(--rd-soft);
   border-bottom-color: var(--rd-line-2);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--rd-ink-3);
   white-space: nowrap;
@@ -413,36 +447,60 @@ span.rfm-docs-nav__item.is-disabled {
 
 /* 代码块（Fumadocs rehype-code，浅色用 Catppuccin Latte；外层 .rfm-docs-code 由 RfmDocsEnhance 包上并放复制按钮） */
 .rfm-docs .md pre {
-  margin: 0 0 22px;
+  margin: 28px 0;
   padding: 14px 16px;
   border: 1px solid var(--rd-line);
   border-radius: 10px;
   background: #fbfbfc !important;
+  box-shadow:
+    0 1px 2px rgba(13, 17, 32, 0.04),
+    0 12px 32px -10px rgba(13, 17, 32, 0.2);
   overflow-x: auto;
   font-family: var(--rd-mono);
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.7;
   tab-size: 4;
   -webkit-overflow-scrolling: touch;
 }
 
 .rfm-docs .md pre code {
-  display: block;
+  display: flex;
+  flex-direction: column;
   padding: 0;
   border: 0;
   background: none;
   font: inherit;
   color: inherit;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 代码行折行时续行缩进到原缩进 + 4ch：行首空格由 rehypeCodeLineIndent 收进隐藏 span，
+   --rfm-line-indent 是缩进列数；flex 布局会忽略 Shiki 行间的换行文本节点 */
+.rfm-docs .md pre code .line {
+  display: block;
+  min-height: 1.7em;
+  padding-left: calc((var(--rfm-line-indent, 0) + 4) * 1ch);
+  text-indent: -4ch;
+}
+
+.rfm-code-indent {
+  display: none;
 }
 
 .rfm-docs-code {
   position: relative;
-  margin: 0 0 22px;
+  margin: 28px 0;
+  border-radius: 10px;
+  box-shadow:
+    0 1px 2px rgba(13, 17, 32, 0.04),
+    0 12px 32px -10px rgba(13, 17, 32, 0.2);
 }
 
-.rfm-docs-code pre {
+/* 间距与阴影由外层 .rfm-docs-code 统一负责，内层 pre 不再留外边距或重复投影 */
+.rfm-docs .md .rfm-docs-code pre {
   margin: 0;
+  box-shadow: none;
 }
 
 /* 带 title 的代码块：顶部文件名栏（由 RfmDocsEnhance 生成） */
@@ -454,14 +512,15 @@ span.rfm-docs-nav__item.is-disabled {
   border: 1px solid var(--rd-line);
   border-bottom: 0;
   border-radius: 10px 10px 0 0;
-  background: var(--rd-soft);
+  background: #fbfbfc;
   font-family: var(--rd-mono);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.5;
   color: var(--rd-ink-3);
 }
 
 .rfm-docs-code.has-bar pre {
+  border-top: 0;
   border-radius: 0 0 10px 10px;
 }
 
@@ -474,28 +533,22 @@ span.rfm-docs-nav__item.is-disabled {
 
 /* 代码块里用 [!code highlight] / [!code ++] / [!code --] 标注的行 */
 .rfm-docs .md pre .line.highlighted {
-  display: inline-block;
-  width: 100%;
   margin: 0 -16px;
-  padding: 0 16px;
+  padding: 0 16px 0 calc(16px + (var(--rfm-line-indent, 0) + 4) * 1ch);
   background: rgba(36, 86, 255, 0.08);
   box-shadow: inset 3px 0 0 var(--rd-blue-2);
 }
 
 .rfm-docs .md pre .line.diff.add {
-  display: inline-block;
-  width: 100%;
   margin: 0 -16px;
-  padding: 0 16px;
+  padding: 0 16px 0 calc(16px + (var(--rfm-line-indent, 0) + 4) * 1ch);
   background: rgba(14, 122, 74, 0.1);
   box-shadow: inset 3px 0 0 #0e7a4a;
 }
 
 .rfm-docs .md pre .line.diff.remove {
-  display: inline-block;
-  width: 100%;
   margin: 0 -16px;
-  padding: 0 16px;
+  padding: 0 16px 0 calc(16px + (var(--rfm-line-indent, 0) + 4) * 1ch);
   background: rgba(200, 60, 60, 0.09);
   box-shadow: inset 3px 0 0 #c43c3c;
 }
@@ -544,7 +597,7 @@ span.rfm-docs-nav__item.is-disabled {
   stroke-linejoin: round;
 }
 
-/* 图框与放大查看（RfmDocsFigure）：draw.io 导出的内联 SVG + 图注；宽屏时比正文列略宽，保证图内文字可读 */
+/* 图框与放大查看（RfmDocsFigure）：scripts/rfm-diagrams.mjs 生成的文档图（内联 SVG）+ 图注；宽屏时比正文列略宽，保证图内文字可读 */
 .rfm-docs-figure {
   margin: 24px 0 28px;
   padding: 0;
@@ -648,7 +701,7 @@ span.rfm-docs-nav__item.is-disabled {
 
 .rfm-docs-figure figcaption {
   margin-top: 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--rd-ink-4);
   text-align: center;
 }
@@ -847,7 +900,7 @@ span.rfm-docs-nav__item.is-disabled {
   align-items: center;
   gap: 8px;
   margin: 0 0 5px;
-  font-size: 14.5px;
+  font-size: 15.5px;
   font-weight: 600;
   line-height: 1.5;
   color: var(--rd-ink);
@@ -878,9 +931,198 @@ span.rfm-docs-nav__item.is-disabled {
 
 .rfm-docs .md .rfm-docs-callout p {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 15.5px;
   line-height: 1.72;
   color: var(--rd-ink-2);
+}
+
+/* 实现细节块（RfmDocsImpl）：把实现层从策略叙述里分出来；默认展开的原生 <details>，点击摘要折叠 */
+.rfm-docs .md .rfm-docs-impl {
+  margin: 18px 0 22px;
+  border: 1px solid var(--rd-line);
+  border-radius: 10px;
+  background: var(--rd-soft);
+}
+
+.rfm-docs .md .rfm-docs-impl__summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--rd-ink-3);
+  transition: color 0.12s;
+}
+
+.rfm-docs .md .rfm-docs-impl__summary::-webkit-details-marker {
+  display: none;
+}
+
+.rfm-docs .md .rfm-docs-impl__summary:hover {
+  color: var(--rd-ink);
+}
+
+.rfm-docs .md .rfm-docs-impl__summary:focus-visible {
+  outline: 2px solid var(--rd-focus);
+  outline-offset: -2px;
+  border-radius: 9px;
+}
+
+.rfm-docs .md .rfm-docs-impl__chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s ease;
+}
+
+.rfm-docs .md .rfm-docs-impl:not([open]) .rfm-docs-impl__chevron {
+  transform: rotate(-90deg);
+}
+
+.rfm-docs .md .rfm-docs-impl__label {
+  flex: none;
+  white-space: nowrap;
+}
+
+.rfm-docs .md .rfm-docs-impl__source {
+  flex: 0 1 auto;
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--rd-mono);
+  font-size: 11.5px;
+  font-weight: 450;
+  color: var(--rd-ink-4);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rfm-docs .md .rfm-docs-impl__body {
+  padding: 12px 15px 2px;
+  border-top: 1px solid var(--rd-line);
+}
+
+.rfm-docs .md .rfm-docs-impl__body p,
+.rfm-docs .md .rfm-docs-impl__body li {
+  font-size: 15.5px;
+  line-height: 1.72;
+}
+
+.rfm-docs .md .rfm-docs-impl__body p {
+  margin: 0 0 12px;
+}
+
+.rfm-docs .md .rfm-docs-impl__body ul,
+.rfm-docs .md .rfm-docs-impl__body ol {
+  margin: 0 0 12px;
+}
+
+.rfm-docs .md .rfm-docs-impl__body li {
+  margin: 2px 0;
+}
+
+.rfm-docs .md .rfm-docs-impl__body > :last-child {
+  margin-bottom: 12px;
+}
+
+.rfm-docs .md .rfm-docs-impl__body :not(pre) > code {
+  background: #eceff4;
+}
+
+.rfm-docs .md .rfm-docs-impl__body pre {
+  margin: 0;
+}
+
+/* 实现细节里的代码块：间距放在外层包装（或未增强时的裸 pre）上，pre 本身不再留外边距，避免文件名栏与代码区之间出现间隔 */
+.rfm-docs .md .rfm-docs-impl__body .rfm-docs-code,
+.rfm-docs .md .rfm-docs-impl__body > pre {
+  margin: 18px 0;
+}
+
+.rfm-docs .md .rfm-docs-impl__body .rfm-docs-table-scroll {
+  margin: 12px 0;
+}
+
+/* ---------- 章节页尾：上一章 / 下一章 ---------- */
+.rfm-docs .md .rfm-docs-pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 56px;
+  padding-top: 28px;
+  border-top: 1px solid var(--rd-line);
+}
+
+.rfm-docs .md .rfm-docs-pager__link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 44px;
+  padding: 14px 16px;
+  border: 1px solid var(--rd-line);
+  border-radius: 10px;
+  background: #fff;
+  text-decoration: none;
+  color: var(--rd-ink);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+.rfm-docs .md .rfm-docs-pager__link:hover {
+  background: var(--rd-soft);
+  border-color: var(--rd-line-2);
+}
+
+.rfm-docs .md .rfm-docs-pager__link:focus-visible {
+  border-radius: 10px;
+}
+
+.rfm-docs .md .rfm-docs-pager__link--prev {
+  grid-column: 1;
+  align-items: flex-start;
+}
+
+.rfm-docs .md .rfm-docs-pager__link--next {
+  grid-column: 2;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.rfm-docs .md .rfm-docs-pager__dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--rd-ink-3);
+  transition: color 0.12s;
+}
+
+.rfm-docs .md .rfm-docs-pager__dir svg {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.rfm-docs .md .rfm-docs-pager__link:hover .rfm-docs-pager__dir {
+  color: var(--rd-blue);
+}
+
+.rfm-docs .md .rfm-docs-pager__title {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--rd-ink);
 }
 
 /* ---------- 响应式 ---------- */
@@ -1031,7 +1273,7 @@ span.rfm-docs-nav__item.is-disabled {
   }
 
   .rfm-docs__main {
-    padding-top: 26px;
+    padding-top: 44px;
   }
 
   .rfm-docs .md h1 {
@@ -1039,12 +1281,12 @@ span.rfm-docs-nav__item.is-disabled {
   }
 
   .rfm-docs .md h2 {
-    margin-top: 46px;
-    font-size: 25px;
+    margin-top: 44px;
+    font-size: 23px;
   }
 
   .rfm-docs .md h3 {
-    margin-top: 32px;
+    margin-top: 30px;
   }
 }
 
@@ -1067,15 +1309,24 @@ span.rfm-docs-nav__item.is-disabled {
   }
 
   .rfm-docs .md h1 {
-    font-size: 31px;
+    font-size: 30px;
   }
 
   .rfm-docs .md h2 {
-    font-size: 23px;
+    padding-top: 22px;
+    font-size: 22px;
   }
 
-  .rfm-docs .md h1 + p {
-    font-size: 16.5px;
+  .rfm-docs .md .rfm-docs-chapter-head + p {
+    font-size: 17px;
+  }
+
+  .rfm-docs .md .rfm-docs-pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rfm-docs .md .rfm-docs-pager__link--next {
+    grid-column: 1;
   }
 
   .rfm-docs-drawer-head__sep,
@@ -1096,6 +1347,7 @@ span.rfm-docs-nav__item.is-disabled {
   .rfm-docs-figure__canvas svg,
   .rfm-docs-figure__canvas img,
   .rfm-docs .md pre,
+  .rfm-docs .md .rfm-docs-impl,
   .rfm-docs-table-scroll {
     border-color: CanvasText;
   }

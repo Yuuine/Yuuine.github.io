@@ -16,12 +16,12 @@ export interface LatestRelease {
   sizes: { portable?: number; installer?: number };
 }
 
-/** 与当前最新 Release（v0.1.3）一致的静态回退值 */
+/** 与当前最新 Release（v0.1.4）一致的静态回退值 */
 export const FALLBACK_RELEASE: LatestRelease = {
-  version: '0.1.3',
-  tag: 'v0.1.3',
-  publishedAt: '2026-12-28',
-  sizes: { portable: 30407680, installer: 9123516 },
+  version: '0.1.4',
+  tag: 'v0.1.4',
+  publishedAt: '2026-12-30',
+  sizes: { portable: 31190016, installer: 9261854 },
 };
 
 const API_URL = 'https://api.github.com/repos/Yuuine/RFM/releases/latest';

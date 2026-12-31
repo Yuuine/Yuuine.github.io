@@ -1,15 +1,24 @@
 ---
 title: 日志、看守与恢复
 description: "日志落盘格式、看守进程的退出码判定与错误页、SSH 断线重连，以及启动与更新时的恢复。"
+updated: "2026-12-31"
 ---
 
-RFM 有三条恢复路径：日志把运行事件逐行写入文件，看守进程在主进程非零退出时显示全窗口错误页，SSH 服务在断线或系统唤醒后自动重连并恢复会话；另有启动与更新两处恢复。本章给出每条路径的判定条件、恢复步骤与落盘格式。
+RFM 有三条恢复路径：日志把运行事件逐行写入文件，看守进程在主进程非零退出时显示全窗口错误页，SSH 服务在断线或系统唤醒后自动重连并恢复会话；另有启动与更新两处恢复。
+
+本章给出每条路径的判定条件、恢复步骤与落盘格式。
 
 ## 日志 [#logging]
 
-日志是按行追加的文本文件，同时把最近 500 条事件留在内存环形缓冲里供状态栏的日志控制台读取；每条事件独占一行，带 UTC 时间、级别、模块和消息，写文件前先检查轮转。默认只记录应用 INFO 及以上，可用环境变量放宽到 DEBUG。
+日志是按行追加的文本文件，同时把最近 500 条事件留在内存环形缓冲里供状态栏的日志控制台读取。日志台按模块筛选：全部、连接、文件、传输、命令、应用；在远程服务器上执行的命令记入「命令」模块。每条事件独占一行，带 UTC 时间、级别、模块和消息，写文件前先检查轮转。
 
-具体实现上（`src/logging.rs`），应用日志写在 `%LOCALAPPDATA%\RemoteFileManager\logs\app.log`；自动化启动可把整个数据目录重定向到别处，日志随之为该目录下的 logs/app.log。每行由四部分组成：
+默认只记录应用 INFO 及以上，可用环境变量放宽到 DEBUG。
+
+<RfmDocsImpl source="src/logging.rs">
+
+应用日志写在 `%LOCALAPPDATA%\RemoteFileManager\logs\app.log`；自动化启动可把整个数据目录重定向到别处，日志随之为该目录下的 logs/app.log。
+
+每行由四部分组成：
 
 ```rust title="src/logging.rs"
 let line = format!(
@@ -21,9 +30,13 @@ let line = format!(
 );
 ```
 
-级别分 ERROR、WARN、INFO、DEBUG 四档，默认只保留应用的 INFO 及以上。russh 与 russh_sftp 的库日志经 log crate 桥接到同一个文件，不进入应用内控制台，默认只写 WARN/ERROR。设置 `RFM_LOG=debug` 后应用与库日志都放宽到 DEBUG，第三方 TRACE 永不写入。同一条事件还会进入最近 500 条（`LOG_BUFFER_CAPACITY`）的内存环形缓冲，供状态栏的日志控制台读取。
+级别分 ERROR、WARN、INFO、DEBUG 四档，默认只保留应用的 INFO 及以上。russh 与 russh_sftp 的库日志经 log crate 桥接到同一个文件，不进入应用内控制台，默认只写 WARN/ERROR。
+
+设置 `RFM_LOG=debug` 后应用与库日志都放宽到 DEBUG，第三方 TRACE 永不写入。同一条事件还会进入最近 500 条（`LOG_BUFFER_CAPACITY`）的内存环形缓冲，供状态栏的日志控制台读取。日志台的模块筛选把 `connect` / `ssh` / `hostkey` 归为「连接」，`fs` 为「文件」，`transfer` 为「传输」，`exec` 为「命令」，其余归「应用」。SSH 服务每次在远程打开 exec 命令前记一行 `exec_command`（含完整命令文本），打开失败时记 `exec_failed`（含错误类别 kind）。
 
 写文件前先检查轮转：当前文件达到 2 MiB 时删除最旧一份历史文件，其余历史依次后移一位，再把当前文件改名为第一份历史；磁盘上始终是当前文件加 3 份历史。重命名失败被忽略，后续日志继续写入当前文件。
+
+</RfmDocsImpl>
 
 <RfmDocsCallout title="日志不写秘密">
 
@@ -33,23 +46,25 @@ let line = format!(
 
 ### 代表性事件 [#events]
 
-业务消息统一为 `event=<名称> key=value …` 的结构化文本，一行一条事件；值含空白、引号、等号或反斜杠时加双引号并转义，因此可以按事件名与字段排查。按模块划分，常被用到的有：
+业务消息统一为 `event=<名称> key=value …` 的结构化文本，一行一条事件。
+
+值含空白、引号、等号或反斜杠时加双引号并转义，因此可以按事件名与字段排查。按模块划分，常被用到的有：
 
 | 模块 | 事件 | 记录内容 |
 | --- | --- | --- |
 | `connect` | connecting、connected、disconnected | 连接生命周期；断开原因如 user_requested、keepalive_timeout、transport_error |
 | `connect` | reconnect_started、reconnect_attempt、reconnect_failed、reconnect_wait、reconnect_stopped、reconnected、wake_probe | 重连各阶段（attempt、failures、delay_ms、stage、kind）与唤醒探测结果 |
-| `transfer` | transfer_queued、transfer_failed、transfer_waiting_reconnect、transfer_resumed | 任务号、失败阶段与类别、续传偏移 offset |
+| `transfer` | transfer_queued、transfer_failed、transfer_waiting_reconnect、transfer_resumed、transfer_paste | 任务号、失败阶段与类别、续传偏移 offset、粘贴上传的条目数 items |
 | `fs` | list_dir、folder_created、file_created、renamed、deleted、op_failed | 远程文件操作与失败 |
+| `fs` | exec_probe、exec_fallback、search_finished | 远端 GNU find 探测结果、回退原因（rejected / timeout / closed / protocol）、搜索引擎与扫描 / 命中 / 截断统计 |
+| `exec` | exec_command、exec_failed | 在远程服务器执行的命令全文；打开 exec 通道失败的错误类别 kind |
 | `app` / `config` / `update` / `panic` | app_started、config_recovered、update_failed、panic | 版本号、恢复的配置与备份路径、更新失败阶段与类别、panic 位置与回溯 |
 
 ## 崩溃与看守进程 [#crash-guard]
 
-崩溃恢复靠一个独立看守进程：主进程正常退出时它静默退出，非零退出时由它读取崩溃元数据、判定错误类型并显示全窗口错误页；错误页上的重启按钮以转发来的原始参数再启动主进程。主进程一侧只负责安装 panic 钩子、写崩溃元数据和派生看守进程。
+崩溃恢复靠一个独立看守进程：主进程正常退出时它静默退出，非零退出时由它读取崩溃元数据、判定错误类型并显示全窗口错误页；错误页上的重启按钮以转发来的原始参数再启动主进程。
 
-具体实现上（`src/crash_guard.rs`、`src/main.rs`、`src/ui/crash.rs`），主进程在打开服务后派生 `RFM.exe --crash-guard <pid>`，带上自己的进程号与原始参数；子进程以 CREATE_NO_WINDOW 启动，标准输入输出全部置空。派生失败只记一条 crash_guard_spawn_failed 警告到日志，不影响主流程。
-
-看守进程解析到该参数后直接进入等待：不初始化 GPUI，用 OpenProcess 取得主进程句柄后以 WaitForSingleObject 无限期阻塞；进程打不开时静默退出。
+主进程一侧只负责安装 panic 钩子、写崩溃元数据和派生看守进程。
 
 | 主进程退出方式 | 退出码 | 看守进程表现 |
 | --- | --- | --- |
@@ -57,11 +72,23 @@ let line = format!(
 | panic | 101（panic 钩子直接退出） | 读到 crash.json，错误类型为「意外错误（UNEXPECTED_ERROR）」 |
 | 硬崩溃 | NTSTATUS，如 0xC0000005 | 无匹配元数据，错误类型为「进程异常退出（退出码 0x…）」 |
 
-进程级 panic 钩子在打开服务时安装一次。它记录线程名、源码位置、消息与强制捕获的调用栈，以不阻塞的方式追加一行 [ERROR] [panic] 事件（拿不到文件锁就跳过），随后原子写入日志同目录的 `crash.json`（进程号、类型 panic、发生时间、日志路径），再以 101 退出；钩子内再次 panic 也直接退出 101。打开服务时还会清掉进程号对不上的陈旧元数据，避免旧崩溃被归到新会话。
+<RfmDocsImpl source="src/crash_guard.rs · src/main.rs · src/ui/crash.rs">
+
+主进程在打开服务后派生 `RFM.exe --crash-guard <pid>`，带上自己的进程号与原始参数；子进程以 CREATE_NO_WINDOW 启动，标准输入输出全部置空。派生失败只记一条 crash_guard_spawn_failed 警告到日志，不影响主流程。
+
+看守进程解析到该参数后直接进入等待：不初始化 GPUI，用 OpenProcess 取得主进程句柄后以 WaitForSingleObject 无限期阻塞；进程打不开时静默退出。
+
+进程级 panic 钩子在打开服务时安装一次。它记录线程名、源码位置、消息与强制捕获的调用栈，以不阻塞的方式追加一行 [ERROR] [panic] 事件（拿不到文件锁就跳过）。
+
+随后原子写入日志同目录的 `crash.json`（进程号、类型 panic、发生时间、日志路径），再以 101 退出；钩子内再次 panic 也直接退出 101。打开服务时还会清掉进程号对不上的陈旧元数据，避免旧崩溃被归到新会话。
 
 看守进程在主进程非零退出后构造崩溃报告：元数据进程号匹配且类型为 panic 时，错误类型为「意外错误（UNEXPECTED_ERROR）」，时间与日志路径取自元数据；否则退回退出码与当前时间。退出码大于 0xFFFF 或最高位为 1 时显示为八位十六进制，否则按十进制显示。元数据读完即删除。
 
-错误页是看守进程自己窗口里的一张卡片：标题「程序遇到意外错误」，说明进行中的传输已停止、需要重新发起；信息卡列出错误类型、发生时间与日志文件（路径中的用户目录前缀缩写显示）；底部注明已保存的连接配置和设置不受影响、传输任务不会自动恢复。四个按钮：打开日志文件夹、复制错误信息（错误类型、发生时间、日志文件三行）、退出程序、重新启动——重新启动以转发来的原始参数再启动主进程，成功后看守进程退出。
+错误页是看守进程自己窗口里的一张卡片：标题「程序遇到意外错误」，说明进行中的传输已停止、需要重新发起；信息卡列出错误类型、发生时间与日志文件（路径中的用户目录前缀缩写显示）；底部注明已保存的连接配置和设置不受影响、传输任务不会自动恢复。
+
+四个按钮：打开日志文件夹、复制错误信息（错误类型、发生时间、日志文件三行）、退出程序、重新启动——重新启动以转发来的原始参数再启动主进程，成功后看守进程退出。
+
+</RfmDocsImpl>
 
 ### 退出流程 [#flow] [toc]
 
@@ -74,20 +101,46 @@ let line = format!(
 
 ## 连接恢复 [#reconnect]
 
-连接恢复按「探测 → 判定断开原因 → 自动重连 → 恢复会话」进行：KeepAlive 发现死连接，自动重连只对非预期断开触发并按固定退避序列重试，成功后再开传输通道、重列当前目录并续传被挂起的任务；系统从睡眠恢复时另做一次轻量探测，失败即转入重连。
+连接恢复按「探测 → 判定断开原因 → 自动重连 → 恢复会话」进行：KeepAlive 发现死连接，自动重连只对非预期断开触发并按固定退避序列重试，成功后再开传输通道、重列当前目录并续传被挂起的任务。
 
-具体实现上（`src/ssh/service.rs`、`src/ssh/power.rs`），KeepAlive 参数为间隔 10 s、最多 2 次未应答，不设空闲超时，连接关闭 Nagle。服务器持续无数据约 30 s（3 个间隔）后，会话以 KeepAliveTimeout 结束；断开原因归一化为 user_requested、keepalive_timeout、transport_error 等标签写入日志。
+系统从睡眠恢复时另做一次轻量探测，失败即转入重连。
 
-自动重连默认开启，只对非预期断开触发：服务器主动断开、KeepAlive 超时与传输错误。引擎立即发起第 1 次尝试；失败后按 0.5 s、1 s、2 s、5 s、10 s 退避，之后重复 10 s。超时、连接被拒、主机不可达、DNS 失败、传输错误与 SFTP 不可用属于可重试错误；认证、密钥、凭据与主机指纹类错误是终态，直接停止重连并上报失败。用户断开、新连接替换会取消重连，等待期间可立即重试以跳过退避。重连期间界面保留远程快照并显示重连状态，直到成功或失败。
+<RfmDocsImpl source="src/ssh/service.rs · src/ssh/power.rs">
 
-进程向 Windows 注册休眠与恢复通知。SSH 服务在有活动会话时收到恢复事件，在 3 s 超时内对 SFTP 会话执行 `canonicalize(".")` 探测，并记录 wake_probe 的 ok 或 failed。探测失败把会话以「系统唤醒后连接已失效」结束，随即进入自动重连；通知注册失败时由 KeepAlive 兜底。
+KeepAlive 参数为间隔 10 s、最多 2 次未应答，不设空闲超时，连接关闭 Nagle。服务器持续无数据约 30 s（3 个间隔）后，会话以 KeepAliveTimeout 结束；断开原因归一化为 user_requested、keepalive_timeout、transport_error 等标签写入日志。
 
-重连成功后，UI 重新发出打开传输通道的命令（超时 10 s）取得新的 SFTP 通道，把控制会话重新附加到新连接并重列当前目录，排序、过滤、选中与滚动位置保留；停在 WaitingReconnect 的传输任务等新通道就绪后从 `.rfmpart` 偏移续传，记录 transfer_resumed。消息往返见[线程模型与通信](/rfm/features/threads/)，续传细节见[传输与续传](/rfm/features/transfers/)。
+自动重连默认开启，只对非预期断开触发：服务器主动断开、KeepAlive 超时与传输错误。
+
+引擎立即发起第 1 次尝试；失败后按 0.5 s、1 s、2 s、5 s、10 s 退避，之后重复 10 s。
+
+超时、连接被拒、主机不可达、DNS 失败、传输错误与 SFTP 不可用属于可重试错误；认证、密钥、凭据与主机指纹类错误是终态，直接停止重连并上报失败。
+
+用户断开、新连接替换会取消重连，等待期间可立即重试以跳过退避。重连期间界面保留远程快照并显示重连状态，直到成功或失败。
+
+进程向 Windows 注册休眠与恢复通知。SSH 服务在有活动会话时收到恢复事件，在 3 s 超时内对 SFTP 会话执行 `canonicalize(".")` 探测，并记录 wake_probe 的 ok 或 failed。
+
+探测失败把会话以「系统唤醒后连接已失效」结束，随即进入自动重连；通知注册失败时由 KeepAlive 兜底。
+
+重连成功后，UI 重新发出打开传输通道的命令（超时 10 s）取得新的 SFTP 通道，把控制会话重新附加到新连接并重列当前目录，排序、过滤、选中与滚动位置保留。
+
+停在 WaitingReconnect 的传输任务等新通道就绪后从 `.rfmpart` 偏移续传，记录 transfer_resumed。消息往返见[线程模型与通信](/rfm/features/threads/)，续传细节见[传输与续传](/rfm/features/transfers/)。
+
+</RfmDocsImpl>
 
 ## 启动与更新恢复 [#startup-update]
 
-启动恢复只在配置文件有问题时接管：不改动任何文件，先只读检查并由用户在恢复窗口选择退出或备份重建；更新恢复保证下载过程的半成品不会变成安装包——先写 `.part` 边下边校验，通过后才改名，失败时保留清单便于直接重试。
+启动恢复只在配置文件有问题时接管：不改动任何文件，先只读检查并由用户在恢复窗口选择退出或备份重建。
 
-具体实现上，启动时只读检查连接配置与设置文件（`src/launch.rs`、`src/ui/recovery.rs`）。任一文件损坏、不可读或版本不支持时，主窗口不打开，看守进程也不派生，改为一个独立的恢复窗口：列出问题文件与备份路径，只提供「退出程序」与「备份并重建」；未确认前不改动任何文件，确认后先备份原文件再以默认配置启动，并记录 config_recovered 事件（带备份路径）。备份命名与目录见[数据、配置与凭据](/rfm/features/data/)。
+更新恢复保证下载过程的半成品不会变成安装包——先写 `.part` 边下边校验，通过后才改名，失败时保留清单便于直接重试。
 
-更新下载先写入临时目录的 `RFM-Setup.exe.part`，边下边算 SHA-256；取消、大小不符、校验失败与写入失败都会删除该文件，校验通过后才改名为安装包。下载失败进入错误状态时保留清单，重试无需重新检查版本；检查、下载、安装各阶段的失败都记 update_failed（含 stage 与 kind）（`src/update/download.rs`）。
+<RfmDocsImpl source="src/launch.rs · src/ui/recovery.rs · src/update/download.rs">
+
+启动时只读检查连接配置与设置文件。任一文件损坏、不可读或版本不支持时，主窗口不打开，看守进程也不派生，改为一个独立的恢复窗口：列出问题文件与备份路径，只提供「退出程序」与「备份并重建」。
+
+未确认前不改动任何文件，确认后先备份原文件再以默认配置启动，并记录 config_recovered 事件（带备份路径）。备份命名与目录见[数据、配置与凭据](/rfm/features/data/)。
+
+更新下载先写入临时目录的 `RFM-Setup.exe.part`，边下边算 SHA-256；取消、大小不符、校验失败与写入失败都会删除该文件，校验通过后才改名为安装包。
+
+下载失败进入错误状态时保留清单，重试无需重新检查版本；检查、下载、安装各阶段的失败都记 update_failed（含 stage 与 kind）。
+
+</RfmDocsImpl>

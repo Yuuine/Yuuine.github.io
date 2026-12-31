@@ -1,15 +1,32 @@
 ---
 title: Design
 description: "RFM has just two execution domains — the GPUI main thread and an rfm-ssh runtime with a single worker — talking through non-blocking Command / Event queues; browsing goes over the FsService control channel and file bytes over the separate TransferService channel."
+updated: "2026-12-31"
 ---
 
-RFM (Remote File Manager) is a Windows SSH/SFTP client written in Rust with GPUI: one window with multiple tabs, a single-pane Explorer-style browser, built around remote files. The program has just two execution domains — the GPUI main thread renders the UI and handles input, while a tokio runtime on one background thread does all SSH/SFTP work. The two sides talk only through non-blocking `Command` / `Event` queues.
+RFM (Remote File Manager) is a Windows SSH/SFTP client written in Rust with GPUI: one window with multiple tabs, a single-pane Explorer-style browser, built around remote files.
+
+The program has just two execution domains — the GPUI main thread renders the UI and handles input, while a tokio runtime on one background thread does all SSH/SFTP work. The two sides talk only through non-blocking `Command` / `Event` queues.
 
 ## Two execution domains [#architecture]
 
-RFM is a single-process, single-crate desktop program with two execution domains. Once the window is open, the main thread runs GPUI's render and event loop; the background is one thread named `rfm-ssh`, running a tokio multi-thread runtime with a single worker that carries all SSH/SFTP work. Each tab has three resident tasks on that thread: `SshService` owns the connection lifecycle and authentication, `FsService` browses directories and operates on files over the control channel, and `TransferService` runs the upload and download queues on its own transfer channel; they are tasks on one thread, not separate threads.
+RFM is a single-process, single-crate desktop program with two execution domains. Once the window is open, the main thread runs GPUI's render and event loop; the background is one thread named `rfm-ssh`, carrying all SSH/SFTP work.
 
-In the implementation, the background runtime is a process-wide singleton (`src/ssh/service.rs`) initialized when the first SSH service is created; the three services live in `src/ssh/service.rs`, `src/sftp/service.rs` and `src/transfer/service.rs`, and the UI shell creates them per tab. After opening its services, the main process (`src/main.rs`) also spawns the crash guard `RFM.exe --crash-guard <pid>` (`src/crash_guard.rs`): it does not load GPUI and simply blocks on the main process handle; when the main process exits with a non-zero code (the panic hook's 101 or a hard-crash NTSTATUS), the guard shows a full-window error page.
+Each tab has three resident tasks on the `rfm-ssh` thread — tasks, not separate threads:
+
+- `SshService` owns the connection lifecycle and authentication.
+- `FsService` browses directories, operates on files and runs recursive search over the control channel.
+- `TransferService` runs the upload and download queues on its own transfer channel.
+
+<RfmDocsImpl source="src/ssh/service.rs · src/sftp/service.rs · src/sftp/search.rs · src/transfer/service.rs · src/main.rs · src/crash_guard.rs">
+
+The background runtime is a process-wide singleton initialized when the first SSH service is created; its tokio multi-thread runtime runs with a single worker. The UI shell creates the three services per tab. Recursive search runs as a task spawned by `FsService`: it probes the session for GNU find, screens over a one-shot exec channel of `SshService` when available, and otherwise falls back to SFTP traversal on the control channel.
+
+After opening its services, the main process also spawns the crash guard `RFM.exe --crash-guard <pid>`: it does not load GPUI and simply blocks on the main process handle.
+
+When the main process exits with a non-zero code (the panic hook's 101 or a hard-crash NTSTATUS), the guard shows a full-window error page.
+
+</RfmDocsImpl>
 
 ### Architecture diagram [#diagram] [toc]
 
@@ -28,7 +45,11 @@ In the implementation, the background runtime is a process-wide singleton (`src/
 
 ## How the two execution domains talk [#messages]
 
-Only two kinds of messages cross the boundary, and the UI thread never waits for the engine while the engine never changes UI state directly: the UI sends an operation as a command into each service's unbounded channel and returns immediately; the engine writes results back as events into an unbounded channel, which the UI takes out on its timer poll and folds into state. Each tab's three services each own a command and an event channel; events have one shape — state changes — with no request-response return value (the one exception is the transfer channel's SFTP session, handed to the transfer service over a oneshot).
+Only two kinds of messages cross the boundary, and the UI thread never waits for the engine while the engine never changes UI state directly.
+
+The UI sends an operation as a command into each service's unbounded channel and returns immediately; the engine writes results back as events into an unbounded channel, which the UI takes out on its timer poll and folds into state.
+
+Each tab's three services each own a command and an event channel. Events have one shape — state changes — with no request-response return value; the one exception is the transfer channel's SFTP session, handed to the transfer service over a oneshot.
 
 | Direction | Message | Contract |
 | --- | --- | --- |
@@ -37,7 +58,12 @@ Only two kinds of messages cross the boundary, and the UI thread never waits for
 
 ### The round trip of one request [#round-trip]
 
-From opening a connection to moving a file, every UI action is split into two steps — a command into the queue, and a result back as an event: the UI sends `Connect` and waits for connection-state events, then sends `OpenTransferSftp` so the SSH service opens a second SFTP channel on the same connection; browsing commands then use the control channel with `request_id` echoed back on the event queue, while uploads use the transfer channel and report progress as snapshot events.
+From opening a connection to moving a file, every UI action is split into two steps — a command into the queue, and a result back as an event:
+
+1. Send `Connect` and wait for connection-state events.
+2. Send `OpenTransferSftp` on the same connection so the SSH service opens a second SFTP channel.
+3. Browsing commands use the control channel; results come back with `request_id` on the event queue.
+4. Uploads use the transfer channel and report progress as snapshot events.
 
 <RfmDocsDiagram
   id="sequence"
@@ -48,14 +74,22 @@ From opening a connection to moving a file, every UI action is split into two st
 
 <RfmDocsCallout title="Why only browse results carry a request_id">
 
-Every directory and file command of the browse service carries a caller-generated `RequestId`; when a listing result comes back it is compared with the current `pending_list` and dropped if it doesn't match — the user has already switched to another directory. Connection-state events arrive in order and carry no id; file conflicts are addressed by `root_id` / `item_id`.
+Every directory and file command of the browse service, along with starting and cancelling a recursive search, carries a caller-generated `RequestId`; a listing result is compared with the current `pending_list`, while search snapshots, completion and failure are compared with the id of the in-flight search, and anything that doesn't match is dropped — the user has already switched to another directory or started a new search. Connection-state events arrive in order and carry no id; file conflicts are addressed by `root_id` / `item_id`.
 
 </RfmDocsCallout>
 
 ### A separate transfer channel [#transfer-channel]
 
-Browsing and transfer each use their own SFTP channel: browsing runs over the control channel, uploads and downloads over the transfer channel, so reading or writing large files never blocks directory listings. Once a connection is authenticated, the UI thread sends `Command::OpenTransferSftp` (10 s timeout); the SSH service opens a second SFTP channel on the same authenticated connection and hands the `RawSftpSession` straight to the transfer service over a oneshot — the reply bypasses the Event queue. Transfer progress arrives as snapshots about 10 Hz, picked up by the 25 ms poll (`OpenTransferSftp` in `src/ssh/service.rs`, snapshot throttling in `src/transfer/service.rs`).
+Browsing and transfer each use their own SFTP channel: browsing runs over the control channel, uploads and downloads over the transfer channel, so reading or writing large files never blocks directory listings.
 
 When the connection drops, the channel closes with it and unfinished tasks keep their `.rfmpart` files; after reconnecting, a new transfer channel is opened and transfers resume from where they stopped.
 
-A few blocking local jobs stay off both threads: private-key decryption goes to tokio's `spawn_blocking`, and the native file dialog opens on its own background thread.
+<RfmDocsImpl source="src/ssh/service.rs · src/transfer/service.rs">
+
+Once a connection is authenticated, the UI thread sends `Command::OpenTransferSftp` (10 s timeout). The SSH service opens a second SFTP channel on the same authenticated connection and hands the `RawSftpSession` straight to the transfer service over a oneshot — the reply bypasses the Event queue.
+
+Transfer progress arrives as snapshots about 10 Hz, picked up by the 25 ms poll.
+
+A few blocking local jobs stay off both threads: private-key decryption runs on tokio's `spawn_blocking`, and native file dialogs open on a dedicated background thread.
+
+</RfmDocsImpl>
