@@ -1,7 +1,9 @@
 import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
 import Snowfall from '@/components/Snowfall';
+import { THEME_PREPAINT_SCRIPT } from '@/lib/theme';
 import '@/styles/snowfall.css';
+import '@/styles/pages/rfm-theme.css';
 
 /**
  * RFM 独立页面的中文 root layout。
@@ -13,6 +15,7 @@ export default function RfmZhRootLayout({ children }: { children: React.ReactNod
   return (
     <html lang="zh-CN" className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: THEME_PREPAINT_SCRIPT }} />
         {children}
         <Snowfall />
       </body>

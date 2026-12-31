@@ -106,12 +106,12 @@ const rehypeCodeLineIndent: Plugin<[], Root> = () => (tree) => {
 export default defineConfig({
   mdxOptions: {
     /**
-     * 代码高亮：文档页固定浅色主题，浅色 / 深色用同一套 Catppuccin Latte 色板；
-     * defaultColor: 'light' 把颜色直接写进行内样式（不依赖 fumadocs-ui 的 --shiki-light 变量），
+     * 代码高亮：浅色 Catppuccin Latte、暗色 Catppuccin Mocha；
+     * defaultColor: 'light' 把颜色直接写进行内样式（同时生成 --shiki-dark 系列变量，暗色由 rfm-docs.css 切换），
      * icon: false 不往 <pre> 上塞语言图标 SVG。
      */
     rehypeCodeOptions: {
-      themes: { light: 'catppuccin-latte', dark: 'catppuccin-latte' },
+      themes: { light: 'catppuccin-latte', dark: 'catppuccin-mocha' },
       defaultColor: 'light',
       icon: false,
       /** 保留 HAST span 结构（而不是内嵌 HTML 字符串），后续 rehype 插件才能调整代码行 */

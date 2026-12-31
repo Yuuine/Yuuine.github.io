@@ -12,6 +12,17 @@
   --rt-line: #e6e8ec;
   --rt-line-2: #d5d9df;
   --rt-focus: #0067c0;
+  --rt-bg: rgba(255, 255, 255, 0.72);
+  --rt-bg-solid: #ffffff;
+  --rt-border: rgba(16, 19, 26, 0.08);
+  --rt-shadow:
+    0 1px 2px rgba(16, 19, 26, 0.05),
+    0 10px 24px -16px rgba(16, 19, 26, 0.28);
+  --rt-hover: rgba(16, 19, 26, 0.045);
+  --rt-active-bg: #ffffff;
+  --rt-active-shadow:
+    0 1px 2px rgba(16, 19, 26, 0.06),
+    0 0 0 1px var(--rt-line);
   --rt-h: 52px;
   --rt-gap: 12px;
   --rt-gutter: 16px;
@@ -67,12 +78,10 @@
   height: var(--rt-h);
   margin-inline: auto;
   padding: 0 8px 0 14px;
-  border: 1px solid rgba(16, 19, 26, 0.08);
+  border: 1px solid var(--rt-border);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow:
-    0 1px 2px rgba(16, 19, 26, 0.05),
-    0 10px 24px -16px rgba(16, 19, 26, 0.28);
+  background: var(--rt-bg);
+  box-shadow: var(--rt-shadow);
   -webkit-backdrop-filter: blur(16px) saturate(1.5);
   backdrop-filter: blur(16px) saturate(1.5);
   color: var(--rt-ink);
@@ -158,16 +167,14 @@
 
 .rfm-topbar__nav a:hover {
   color: var(--rt-ink);
-  background: rgba(16, 19, 26, 0.045);
+  background: var(--rt-hover);
 }
 
 .rfm-topbar__nav a[aria-current='page'] {
   color: var(--rt-ink);
   font-weight: 600;
-  background: #ffffff;
-  box-shadow:
-    0 1px 2px rgba(16, 19, 26, 0.06),
-    0 0 0 1px var(--rt-line);
+  background: var(--rt-active-bg);
+  box-shadow: var(--rt-active-shadow);
 }
 
 .rfm-topbar__nav svg {
@@ -204,7 +211,7 @@
 
 .rfm-topbar__ghost:hover {
   color: var(--rt-ink);
-  background: rgba(16, 19, 26, 0.045);
+  background: var(--rt-hover);
 }
 
 .rfm-topbar__gh {
@@ -226,7 +233,7 @@
 
 .rfm-topbar__ghost--btn:hover {
   color: var(--rt-ink);
-  background: rgba(16, 19, 26, 0.045);
+  background: var(--rt-hover);
 }
 
 .rfm-topbar__ghost--btn:focus-visible {
@@ -238,23 +245,65 @@
   opacity: 0.5;
 }
 
+/* 明暗切换：与主站一致，浅色显示月亮、深色显示太阳，显隐由 html class 决定 */
+.rfm-topbar__theme svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.rfm-topbar__theme-sun {
+  display: none !important;
+}
+
+html.is-dark-mode .rfm-topbar__theme-sun {
+  display: block !important;
+}
+
+html.is-dark-mode .rfm-topbar__theme-moon {
+  display: none !important;
+}
+
+/* ---- 暗色模式 ------------------------------------------------------------- */
+
+html.is-dark-mode .rfm-topbar {
+  --rt-page: #0e1014;
+  --rt-ink: #e8ecf2;
+  --rt-muted: #8b95a5;
+  --rt-line: #252a33;
+  --rt-line-2: #333a46;
+  --rt-focus: #6ea8ff;
+  --rt-bg: rgba(20, 23, 29, 0.78);
+  --rt-bg-solid: #16191f;
+  --rt-border: rgba(255, 255, 255, 0.09);
+  --rt-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 10px 24px -16px rgba(0, 0, 0, 0.65);
+  --rt-hover: rgba(255, 255, 255, 0.075);
+  --rt-active-bg: #252b35;
+  --rt-active-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 0 0 1px var(--rt-line);
+}
+
 /* ---- 响应式 --------------------------------------------------------------- */
 
 @media (max-width: 639px) {
   .rfm-topbar {
     --rt-gap: 10px;
-    --rt-gutter: 8px;
+    --rt-gutter: 6px;
   }
 
   .rfm-topbar__inner {
-    gap: 6px;
-    padding: 0 6px 0 10px;
+    gap: 2px;
+    padding: 0 4px 0 8px;
   }
 
   .rfm-topbar__sub,
   .rfm-topbar__sep,
   .rfm-topbar__nav a.rfm-topbar__ext,
-  .rfm-topbar__gh-label {
+  .rfm-topbar__gh-label,
+  .rfm-topbar__gh {
     display: none;
   }
 
@@ -262,12 +311,16 @@
     margin-left: 0;
   }
 
+  .rfm-topbar__actions {
+    gap: 0;
+  }
+
   .rfm-topbar__nav a {
-    padding: 0 9px;
+    padding: 0 7px;
   }
 
   .rfm-topbar__ghost {
-    padding: 0 8px;
+    padding: 0 6px;
   }
 }
 
@@ -275,7 +328,7 @@
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .rfm-topbar__inner {
-    background: #ffffff;
+    background: var(--rt-bg-solid);
   }
 }
 
@@ -283,7 +336,7 @@
   .rfm-topbar__inner {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    background: #ffffff;
+    background: var(--rt-bg-solid);
   }
 }
 
@@ -305,6 +358,17 @@
   .rfm-topbar__inner {
     border-color: #767676;
     background: #ffffff;
+  }
+
+  html.is-dark-mode .rfm-topbar {
+    --rt-muted: #d5dbe4;
+    --rt-line: #9aa4b2;
+    --rt-line-2: #9aa4b2;
+  }
+
+  html.is-dark-mode .rfm-topbar__inner {
+    border-color: #9aa4b2;
+    background: #16191f;
   }
 }
 

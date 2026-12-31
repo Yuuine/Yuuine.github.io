@@ -49,6 +49,10 @@ body {
   --rfm-accent-active: #004f92;
   --rfm-focus: #0067c0;
   --rfm-selection: #cfe3f7;
+  --rfm-on-strong: #ffffff;
+  --rfm-on-accent: #ffffff;
+  --rfm-surface-active: #eef0f3;
+  --rfm-shadow-btn: 0 1px 2px rgba(16, 24, 40, 0.04);
 
   /* 玻璃：仅灯箱遮罩（顶栏见 rfm-topbar.css） */
   --rfm-scrim: rgba(20, 20, 20, 0.72);
@@ -151,7 +155,7 @@ body {
   padding: 8px 14px;
   border-radius: var(--rfm-radius-btn);
   background: var(--rfm-accent);
-  color: #ffffff;
+  color: var(--rfm-on-accent);
   font-size: 0.875rem;
   transition: top var(--rfm-dur) var(--rfm-ease);
 }
@@ -198,26 +202,26 @@ body {
 .rfm .rfm-btn--primary {
   background: var(--rfm-ink-strong);
   border-color: var(--rfm-ink-strong);
-  color: #ffffff;
+  color: var(--rfm-on-strong);
 }
 
 .rfm .rfm-btn--primary:hover {
   background: var(--rfm-ink-strong-hover);
   border-color: var(--rfm-ink-strong-hover);
-  color: #ffffff;
+  color: var(--rfm-on-strong);
 }
 
 .rfm .rfm-btn--primary:active {
   background: var(--rfm-ink-strong-active);
   border-color: var(--rfm-ink-strong-active);
-  color: #ffffff;
+  color: var(--rfm-on-strong);
 }
 
 .rfm .rfm-btn--secondary {
   background: var(--rfm-surface);
   border-color: var(--rfm-line-border);
   color: var(--rfm-ink);
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  box-shadow: var(--rfm-shadow-btn);
 }
 
 .rfm .rfm-btn--secondary:hover {
@@ -227,7 +231,7 @@ body {
 }
 
 .rfm .rfm-btn--secondary:active {
-  background: #eef0f3;
+  background: var(--rfm-surface-active);
   border-color: var(--rfm-line-strong);
   color: var(--rfm-ink);
 }
@@ -372,7 +376,7 @@ body {
 }
 
 .rfm-shot:hover {
-  border-color: #a9b0ba;
+  border-color: var(--rfm-line-strong);
 }
 
 .rfm-shot img {
@@ -492,6 +496,43 @@ body {
   text-underline-offset: 4px;
 }
 
+/* ---- 暗色模式 ------------------------------------------------------------ */
+
+html.is-dark-mode body {
+  background: #0e1014;
+}
+
+html.is-dark-mode .rfm {
+  --rfm-bg: #0e1014;
+  --rfm-surface: #16191f;
+  --rfm-surface-muted: #1b1f27;
+  --rfm-code-bg: #20252e;
+  --rfm-ink: #e8ecf2;
+  --rfm-ink-strong: #e8ecf2;
+  --rfm-ink-strong-hover: #f4f6f9;
+  --rfm-ink-strong-active: #d8dfe9;
+  --rfm-text: #c3cad6;
+  --rfm-muted: #8b95a5;
+  --rfm-faint: #6e7887;
+  --rfm-line: #252a33;
+  --rfm-line-border: #333a46;
+  --rfm-line-strong: #4a5464;
+  --rfm-accent: #2f7ad6;
+  --rfm-accent-hover: #3b87e4;
+  --rfm-accent-active: #2367bb;
+  --rfm-focus: #6ea8ff;
+  --rfm-selection: #294a78;
+  --rfm-on-strong: #12151b;
+  --rfm-on-accent: #ffffff;
+  --rfm-surface-active: #262b34;
+  --rfm-shadow-btn: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --rfm-scrim: rgba(0, 0, 0, 0.78);
+  --rfm-shadow-shot:
+    0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.35),
+    0 18px 44px -18px rgba(0, 0, 0, 0.65);
+  --rfm-shadow-pop: 0 10px 28px -8px rgba(0, 0, 0, 0.6);
+}
+
 /* ---- 偏好与兼容 ---------------------------------------------------------- */
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -523,6 +564,14 @@ body {
     --rfm-line: #767676;
     --rfm-line-border: #767676;
     --rfm-line-strong: #767676;
+  }
+
+  html.is-dark-mode .rfm {
+    --rfm-muted: #d5dbe4;
+    --rfm-faint: #c5ccd7;
+    --rfm-line: #9aa4b2;
+    --rfm-line-border: #9aa4b2;
+    --rfm-line-strong: #9aa4b2;
   }
   .rfm a:focus-visible,
   .rfm button:focus-visible,

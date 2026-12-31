@@ -7,6 +7,61 @@
    样式原型见 mockup，落地的类名统一用 rfm-docs- 前缀。
    ========================================================================== */
 
+:root {
+  /* 文档图（内联 SVG）的颜色令牌：浅色为 fallback，暗色在 html.is-dark-mode 下覆盖 */
+  --rd-diag-bg: #ffffff;
+  --rd-diag-label-bg: #ffffff;
+  --rd-diag-ink: #1b1f24;
+  --rd-diag-muted: #5a626e;
+  --rd-diag-edge: #8a94a6;
+  --rd-diag-edge-label: #3a4350;
+  --rd-diag-lifeline: #c5ccd6;
+  --rd-diag-blue-fill: #eef4ff;
+  --rd-diag-blue-stroke: #9db8f2;
+  --rd-diag-purple-fill: #f3eeff;
+  --rd-diag-purple-stroke: #b9a6f0;
+  --rd-diag-grey-fill: #f2f4f7;
+  --rd-diag-grey-stroke: #cfd6df;
+  --rd-diag-red-fill: #fdecec;
+  --rd-diag-red-stroke: #e6a9a9;
+  --rd-diag-plain-fill: #ffffff;
+  --rd-diag-plain-stroke: #c9d1dc;
+  --rd-diag-note-fill: #f7f8fa;
+  --rd-diag-note-stroke: #dfe4ea;
+  --rd-diag-container-fill: #fbfcfd;
+  --rd-diag-container-stroke: #d5dae1;
+  --rd-diag-container-header: #f4f6f9;
+  --rd-diag-frame-fill: #f8f9fb;
+  --rd-diag-frame-stroke: #e1e6ec;
+}
+
+html.is-dark-mode {
+  --rd-diag-bg: #101319;
+  --rd-diag-label-bg: #101319;
+  --rd-diag-ink: #e6ebf3;
+  --rd-diag-muted: #98a2b2;
+  --rd-diag-edge: #707b8c;
+  --rd-diag-edge-label: #b9c2cf;
+  --rd-diag-lifeline: #3a4250;
+  --rd-diag-blue-fill: #18263d;
+  --rd-diag-blue-stroke: #3f63a3;
+  --rd-diag-purple-fill: #26213a;
+  --rd-diag-purple-stroke: #6252a0;
+  --rd-diag-grey-fill: #1c2028;
+  --rd-diag-grey-stroke: #3a424e;
+  --rd-diag-red-fill: #3a2124;
+  --rd-diag-red-stroke: #8e4d52;
+  --rd-diag-plain-fill: #151920;
+  --rd-diag-plain-stroke: #3a424e;
+  --rd-diag-note-fill: #1a1f27;
+  --rd-diag-note-stroke: #333c48;
+  --rd-diag-container-fill: #12161c;
+  --rd-diag-container-stroke: #2f3742;
+  --rd-diag-container-header: #181d25;
+  --rd-diag-frame-fill: #10141a;
+  --rd-diag-frame-stroke: #262e39;
+}
+
 .rfm-docs-shell {
   --rd-bg: #ffffff;
   --rd-ink: #141414;
@@ -20,6 +75,39 @@
   --rd-blue: #2456ff;
   --rd-blue-2: #1740d6;
   --rd-focus: #2456ff;
+  --rd-surface: #ffffff;
+  --rd-footer-bg: #f4f5f6;
+  --rd-hover: rgba(16, 19, 26, 0.045);
+  --rd-hover-soft: rgba(16, 19, 26, 0.04);
+  --rd-link-underline: rgba(36, 86, 255, 0.35);
+  --rd-selection: #cfdcff;
+  --rd-selection-ink: #0d1120;
+  --rd-inline-bg: #f1f3f6;
+  --rd-inline-ink: #1b2436;
+  --rd-inline-impl-bg: #eceff4;
+  --rd-code-bg: #fbfbfc;
+  --rd-code-bar-bg: #fbfbfc;
+  --rd-code-shadow:
+    0 1px 2px rgba(13, 17, 32, 0.04),
+    0 12px 32px -10px rgba(13, 17, 32, 0.2);
+  --rd-code-copy-bg: rgba(255, 255, 255, 0.86);
+  --rd-code-copy-bg-hover: #ffffff;
+  --rd-code-highlight: rgba(36, 86, 255, 0.08);
+  --rd-code-add-bg: rgba(14, 122, 74, 0.1);
+  --rd-code-add-line: #0e7a4a;
+  --rd-code-remove-bg: rgba(200, 60, 60, 0.09);
+  --rd-code-remove-line: #c43c3c;
+  --rd-success: #0e7a4a;
+  --rd-callout-bg: #f6f9fe;
+  --rd-callout-border: #d9e2f4;
+  --rd-callout-icon-bg: #e2ebff;
+  --rd-figure-hint-bg: rgba(255, 255, 255, 0.92);
+  --rd-figure-hint-shadow:
+    0 0 0 1px rgba(13, 17, 32, 0.08),
+    0 4px 12px -4px rgba(13, 17, 32, 0.24);
+  --rd-figure-hover-shadow: 0 8px 24px -14px rgba(13, 17, 32, 0.3);
+  --rd-drawer-shadow: 24px 0 60px -30px rgba(13, 17, 32, 0.5);
+  --rd-overlay: rgba(13, 17, 32, 0.42);
   --rd-topbar: 64px;
   --rd-sans: var(--font-geist-sans), "Geist", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
     "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
@@ -35,9 +123,73 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* 暗色模式：沿用冷灰 + 蓝强调，代码块用 Catppuccin Mocha（source.config.ts） */
+html.is-dark-mode .rfm-docs-shell {
+  --rd-bg: #0e1014;
+  --rd-ink: #e9edf4;
+  --rd-ink-2: #c4cbd7;
+  --rd-ink-3: #8e98a8;
+  --rd-ink-4: #6c7686;
+  --rd-line: #242932;
+  --rd-line-2: #343b47;
+  --rd-pill: #1c212a;
+  --rd-soft: #151920;
+  --rd-blue: #8ab5ff;
+  --rd-blue-2: #6ea8ff;
+  --rd-focus: #6ea8ff;
+  --rd-surface: #16191f;
+  --rd-footer-bg: #0a0c10;
+  --rd-hover: rgba(255, 255, 255, 0.075);
+  --rd-hover-soft: rgba(255, 255, 255, 0.06);
+  --rd-link-underline: rgba(110, 168, 255, 0.4);
+  --rd-selection: #294a78;
+  --rd-selection-ink: #e9edf4;
+  --rd-inline-bg: #232936;
+  --rd-inline-ink: #d6e0f2;
+  --rd-inline-impl-bg: #262d3a;
+  --rd-code-bg: #1e1e2e;
+  --rd-code-bar-bg: #181a26;
+  --rd-code-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 14px 34px -12px rgba(0, 0, 0, 0.6);
+  --rd-code-copy-bg: rgba(30, 30, 46, 0.86);
+  --rd-code-copy-bg-hover: #282a3d;
+  --rd-code-highlight: rgba(137, 180, 250, 0.14);
+  --rd-code-add-bg: rgba(64, 160, 43, 0.16);
+  --rd-code-add-line: #6cc47e;
+  --rd-code-remove-bg: rgba(210, 15, 57, 0.18);
+  --rd-code-remove-line: #f38ba8;
+  --rd-success: #6cc47e;
+  --rd-callout-bg: #131d2b;
+  --rd-callout-border: #2a3f5f;
+  --rd-callout-icon-bg: #1c3054;
+  --rd-figure-hint-bg: rgba(22, 25, 32, 0.92);
+  --rd-figure-hint-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 4px 12px -4px rgba(0, 0, 0, 0.55);
+  --rd-figure-hover-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.65);
+  --rd-drawer-shadow: 24px 0 60px -30px rgba(0, 0, 0, 0.7);
+  --rd-overlay: rgba(0, 0, 0, 0.55);
+}
+
+/* Shiki 双主题：暗色模式切到 --shiki-dark 系列变量（行高亮背景由 .line 自己控制，不能写到 span 上） */
+html.is-dark-mode .rfm-docs .md pre {
+  color: var(--shiki-dark) !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
+  text-decoration: var(--shiki-dark-text-decoration) !important;
+}
+
+html.is-dark-mode .rfm-docs .md pre span {
+  color: var(--shiki-dark) !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
+  text-decoration: var(--shiki-dark-text-decoration) !important;
+}
+
 /* 文档页是白底地板：顶栏上方那条留白也染成白色（顶栏自身带 --rt-page 令牌） */
 .rfm-docs-shell .rfm-topbar {
-  --rt-page: #ffffff;
+  --rt-page: var(--rd-bg);
 }
 
 /* 正文锚点定位：顶栏 64px + 一段留白（unlayered 规则优先于 Tailwind base 的 scroll-padding-top） */
@@ -46,8 +198,8 @@ html {
 }
 
 .rfm-docs-shell ::selection {
-  background: #cfdcff;
-  color: #0d1120;
+  background: var(--rd-selection);
+  color: var(--rd-selection-ink);
 }
 
 .rfm-docs-shell :focus-visible {
@@ -59,7 +211,7 @@ html {
 /* 文档页页脚：正文是白色地板，页脚换成站点浅灰底（与首页灰底白页脚相反）+ 顶线，和正文区分开 */
 .rfm-docs-footer {
   border-top: 1px solid var(--rd-line);
-  background: #f4f5f6;
+  background: var(--rd-footer-bg);
 }
 
 /* ---------- 三栏布局（同一白底，无分栏底色） ---------- */
@@ -119,7 +271,7 @@ html {
 
 a.rfm-docs-nav__item:hover {
   color: var(--rd-ink);
-  background: rgba(16, 19, 26, 0.04);
+  background: var(--rd-hover-soft);
 }
 
 a.rfm-docs-nav__item.is-active {
@@ -162,7 +314,7 @@ span.rfm-docs-nav__item.is-disabled {
 }
 
 .rfm-docs-menu-btn:hover {
-  background: rgba(16, 19, 26, 0.045);
+  background: var(--rd-hover);
   color: var(--rd-ink);
 }
 
@@ -326,7 +478,7 @@ span.rfm-docs-nav__item.is-disabled {
   color: var(--rd-blue-2);
   font-weight: 500;
   text-decoration: underline;
-  text-decoration-color: rgba(36, 86, 255, 0.35);
+  text-decoration-color: var(--rd-link-underline);
   text-underline-offset: 3px;
 }
 
@@ -370,8 +522,8 @@ span.rfm-docs-nav__item.is-disabled {
 .rfm-docs .md :not(pre) > code {
   font-family: var(--rd-mono);
   font-size: 0.86em;
-  color: #1b2436;
-  background: #f1f3f6;
+  color: var(--rd-inline-ink);
+  background: var(--rd-inline-bg);
   padding: 1px 5px;
   border-radius: 4px;
   overflow-wrap: anywhere;
@@ -396,7 +548,7 @@ span.rfm-docs-nav__item.is-disabled {
   overflow-x: auto;
   border: 1px solid var(--rd-line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--rd-surface);
 }
 
 .rfm-docs .md table {
@@ -451,10 +603,8 @@ span.rfm-docs-nav__item.is-disabled {
   padding: 14px 16px;
   border: 1px solid var(--rd-line);
   border-radius: 10px;
-  background: #fbfbfc !important;
-  box-shadow:
-    0 1px 2px rgba(13, 17, 32, 0.04),
-    0 12px 32px -10px rgba(13, 17, 32, 0.2);
+  background: var(--rd-code-bg) !important;
+  box-shadow: var(--rd-code-shadow);
   overflow-x: auto;
   font-family: var(--rd-mono);
   font-size: 14.5px;
@@ -492,9 +642,7 @@ span.rfm-docs-nav__item.is-disabled {
   position: relative;
   margin: 28px 0;
   border-radius: 10px;
-  box-shadow:
-    0 1px 2px rgba(13, 17, 32, 0.04),
-    0 12px 32px -10px rgba(13, 17, 32, 0.2);
+  box-shadow: var(--rd-code-shadow);
 }
 
 /* 间距与阴影由外层 .rfm-docs-code 统一负责，内层 pre 不再留外边距或重复投影 */
@@ -512,7 +660,7 @@ span.rfm-docs-nav__item.is-disabled {
   border: 1px solid var(--rd-line);
   border-bottom: 0;
   border-radius: 10px 10px 0 0;
-  background: #fbfbfc;
+  background: var(--rd-code-bar-bg);
   font-family: var(--rd-mono);
   font-size: 12.5px;
   line-height: 1.5;
@@ -535,22 +683,22 @@ span.rfm-docs-nav__item.is-disabled {
 .rfm-docs .md pre .line.highlighted {
   margin: 0 -16px;
   padding: 0 16px 0 calc(16px + (var(--rfm-line-indent, 0) + 4) * 1ch);
-  background: rgba(36, 86, 255, 0.08);
+  background: var(--rd-code-highlight);
   box-shadow: inset 3px 0 0 var(--rd-blue-2);
 }
 
 .rfm-docs .md pre .line.diff.add {
   margin: 0 -16px;
   padding: 0 16px 0 calc(16px + (var(--rfm-line-indent, 0) + 4) * 1ch);
-  background: rgba(14, 122, 74, 0.1);
-  box-shadow: inset 3px 0 0 #0e7a4a;
+  background: var(--rd-code-add-bg);
+  box-shadow: inset 3px 0 0 var(--rd-code-add-line);
 }
 
 .rfm-docs .md pre .line.diff.remove {
   margin: 0 -16px;
   padding: 0 16px 0 calc(16px + (var(--rfm-line-indent, 0) + 4) * 1ch);
-  background: rgba(200, 60, 60, 0.09);
-  box-shadow: inset 3px 0 0 #c43c3c;
+  background: var(--rd-code-remove-bg);
+  box-shadow: inset 3px 0 0 var(--rd-code-remove-line);
 }
 
 .rfm-docs-copy {
@@ -565,7 +713,7 @@ span.rfm-docs-nav__item.is-disabled {
   padding: 0;
   border: 1px solid var(--rd-line);
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--rd-code-copy-bg);
   color: var(--rd-ink-3);
   cursor: pointer;
   opacity: 0;
@@ -580,11 +728,11 @@ span.rfm-docs-nav__item.is-disabled {
 
 .rfm-docs-copy:hover {
   color: var(--rd-ink);
-  background: #fff;
+  background: var(--rd-code-copy-bg-hover);
 }
 
 .rfm-docs-copy.is-copied {
-  color: #0e7a4a;
+  color: var(--rd-success);
 }
 
 .rfm-docs-copy svg {
@@ -617,7 +765,7 @@ span.rfm-docs-nav__item.is-disabled {
   height: auto;
   border: 1px solid var(--rd-line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--rd-diag-bg);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
@@ -647,7 +795,7 @@ span.rfm-docs-nav__item.is-disabled {
 .rfm-docs .md .rfm-docs-figure__trigger:hover .rfm-docs-figure__canvas svg,
 .rfm-docs .md .rfm-docs-figure__trigger:focus-visible .rfm-docs-figure__canvas svg {
   border-color: var(--rd-line-2);
-  box-shadow: 0 8px 24px -14px rgba(13, 17, 32, 0.3);
+  box-shadow: var(--rd-figure-hover-shadow);
 }
 
 /* 右上角「点击放大」角标：悬停 / 聚焦时出现，触屏设备常显 */
@@ -661,10 +809,8 @@ span.rfm-docs-nav__item.is-disabled {
   height: 28px;
   padding: 0 10px 0 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow:
-    0 0 0 1px rgba(13, 17, 32, 0.08),
-    0 4px 12px -4px rgba(13, 17, 32, 0.24);
+  background: var(--rd-figure-hint-bg);
+  box-shadow: var(--rd-figure-hint-shadow);
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
@@ -787,7 +933,7 @@ span.rfm-docs-nav__item.is-disabled {
   flex: none;
   overflow: hidden;
   border-radius: 10px;
-  background: #fff;
+  background: var(--rd-diag-bg);
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.14),
     0 28px 90px -28px rgba(0, 0, 0, 0.7);
@@ -890,9 +1036,9 @@ span.rfm-docs-nav__item.is-disabled {
 .rfm-docs .md .rfm-docs-callout {
   margin: 24px 0 26px;
   padding: 14px 18px 15px;
-  border: 1px solid #d9e2f4;
+  border: 1px solid var(--rd-callout-border);
   border-radius: 12px;
-  background: #f6f9fe;
+  background: var(--rd-callout-bg);
 }
 
 .rfm-docs .md .rfm-docs-callout__title {
@@ -914,7 +1060,7 @@ span.rfm-docs-nav__item.is-disabled {
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  background: #e2ebff;
+  background: var(--rd-callout-icon-bg);
   color: var(--rd-blue-2);
 }
 
@@ -1036,7 +1182,7 @@ span.rfm-docs-nav__item.is-disabled {
 }
 
 .rfm-docs .md .rfm-docs-impl__body :not(pre) > code {
-  background: #eceff4;
+  background: var(--rd-inline-impl-bg);
 }
 
 .rfm-docs .md .rfm-docs-impl__body pre {
@@ -1071,7 +1217,7 @@ span.rfm-docs-nav__item.is-disabled {
   padding: 14px 16px;
   border: 1px solid var(--rd-line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--rd-surface);
   text-decoration: none;
   color: var(--rd-ink);
   transition: background-color 0.12s, border-color 0.12s;
@@ -1164,9 +1310,9 @@ span.rfm-docs-nav__item.is-disabled {
     z-index: 90;
     width: min(320px, 86vw);
     padding: 16px 18px 24px 20px;
-    background: #fff;
+    background: var(--rd-surface);
     border-right: 1px solid var(--rd-line);
-    box-shadow: 24px 0 60px -30px rgba(13, 17, 32, 0.5);
+    box-shadow: var(--rd-drawer-shadow);
     transform: translateX(-102%);
     transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
     overflow-y: auto;
@@ -1186,7 +1332,7 @@ span.rfm-docs-nav__item.is-disabled {
     position: fixed;
     inset: 0;
     z-index: 80;
-    background: rgba(13, 17, 32, 0.42);
+    background: var(--rd-overlay);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.25s;
@@ -1258,7 +1404,7 @@ span.rfm-docs-nav__item.is-disabled {
   }
 
   .rfm-docs-drawer-close:hover {
-    background: rgba(16, 19, 26, 0.045);
+    background: var(--rd-hover);
     color: var(--rd-ink);
   }
 

@@ -67,6 +67,7 @@ export interface RfmCopy {
     lang: string;
     langLabel: string;
     snowLabel: string;
+    themeLabel: string;
   };
   docs: RfmDocsCopy;
   footer: {
@@ -114,6 +115,7 @@ export const rfmCopy: Record<RfmLocale, RfmCopy> = {
       lang: 'English',
       langLabel: 'Switch to English',
       snowLabel: '切换飘雪特效',
+      themeLabel: '切换明暗主题',
     },
     docs: {
       meta: {
@@ -204,6 +206,7 @@ export const rfmCopy: Record<RfmLocale, RfmCopy> = {
       lang: '简体中文',
       langLabel: '切换到简体中文',
       snowLabel: 'Toggle snowfall effect',
+      themeLabel: 'Toggle color theme',
     },
     docs: {
       meta: {

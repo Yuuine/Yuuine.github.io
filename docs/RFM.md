@@ -26,7 +26,7 @@ RFM 是站点里的独立产品介绍页，包含中英文首页和技术文档�
 | 下载、仓库、许可等外链 | `src/views/rfm/links.ts` |
 | 技术文档内容 | `src/content/rfm/docs/<slug>.zh.mdx` / `<slug>.en.mdx` |
 | 内容源配置 | `source.config.ts`、`src/lib/rfm-docs-source.ts`、`next.config.mts` |
-| 样式 | `src/styles/pages/rfm.css`、`rfm-topbar.css`、`rfm-docs.css`、`rfm-features.css` |
+| 样式 | `src/styles/pages/rfm-theme.css`、`rfm.css`、`rfm-topbar.css`、`rfm-docs.css`、`rfm-features.css` |
 | 截图、图标、文档图 | `public/rfm/`（文档图在 `public/rfm/docs/`） |
 
 ## 首页
@@ -35,6 +35,15 @@ RFM 是站点里的独立产品介绍页，包含中英文首页和技术文档�
 
 - **主界面截图**：`RfmScreenshot`（客户端）渲染截图按钮，点击打开灯箱；灯箱用共用外壳 `RfmLightbox`（Portal 到 body、Esc / 点遮罩关闭、焦点锁在浮层内、关闭后焦点回到触发按钮），样式是 `rfm.css` 的 `.rfm-lightbox`。注意灯箱不在 `.rfm` 节点里，所以 `.rfm-lightbox` 的颜色直接写成具体值，不依赖 `--rfm-*` 变量。
 - **版本号与安装包大小**：`RfmVersionLine` / `RfmVersionBadge` 经 `latestRelease.ts` 在浏览器里取 GitHub API 的 `releases/latest`；失败回退到 jsDelivr 上的 `Cargo.toml` 版本，再失败用 `latestRelease.ts` 里的静态快照（与最近一次 Release 一致）。结果写进 sessionStorage，1 小时有效。这是**全站唯一在运行期发外部请求的地方**，请求失败不影响页面其余部分。
+
+## 明暗主题
+
+- 机制与主站一致：主题只写在 `<html>` 的 `is-dark-mode` class 上，偏好存 `localStorage` 的 `theme` 键（默认浅色）。两份 RFM root layout（`(rfm-zh)/layout.tsx`、`(rfm-en)/layout.tsx`）在 `<body>` 最前注入 `src/lib/theme.ts#THEME_PREPAINT_SCRIPT`，首屏绘制前恢复 class，深色访客不会看到闪白。
+- 顶栏切换：`RfmTopbar` 的右侧动作区放 `RfmThemeToggle`（与主站 `ThemeToggle` 共用 `toggleColorTheme`：有 View Transitions 时淡入切换，`prefers-reduced-motion` 直接切）；图标显隐由 `html` class 控制，文案在 `copy.ts#nav.themeLabel`。≤639 时顶栏隐藏 GitHub 图标（首页 hero 与页脚仍有链接），给语言、飘雪、主题按钮留出宽度。
+- 暗色令牌分层：`rfm-theme.css` 管根级 `color-scheme` 与切换过渡；`rfm.css` 覆盖 `--rfm-*`、`rfm-topbar.css` 覆盖 `--rt-*`（含玻璃底、边框、阴影、hover、激活页签）、`rfm-docs.css` 覆盖 `--rd-*`、`rfm-features.css` 覆盖 Tailwind 语义变量。配色沿用冷灰 + Windows 蓝：暗底 `#0e1014`、面板 `#16191f`、强调蓝 `#6ea8ff`；主按钮在暗色下反转为浅底深字（`--rfm-on-strong`）。
+- 文档页里原先硬编码的浅色（正文选中、行内代码、表格底、代码块底与文件名栏、复制按钮、高亮 / diff 行、图框与角标、提示块、实现细节、分页卡片、移动抽屉、页脚）都收进 `--rd-*` 令牌；暗色值写在 `html.is-dark-mode .rfm-docs-shell`。
+- 代码高亮：`source.config.ts` 用 `catppuccin-latte`（浅）/ `catppuccin-mocha`（暗）双主题，Shiki 把暗色写进 `--shiki-dark*` 变量；`rfm-docs.css` 在暗色下切换 `pre` 与 `span` 的文字颜色（背景仍由 `.line` 控制，高亮行背景不被覆盖），代码块底 `--rd-code-bg: #1e1e2e`、文件名栏 `--rd-code-bar-bg`。
+- 文档图：`diagram-kit.mjs` 的 SVG 颜色输出为带浅色 fallback 的 CSS 变量（`var(--rd-diag-blue-fill, #eef4ff)` 等），变量定义在 `rfm-docs.css` 的 `:root`（浅色）与 `html.is-dark-mode`（暗色）；正文内联图与 Portal 到 body 的灯箱副本都继承 `html` 上的变量，无需两套 SVG，drawio 源仍写浅色值。首页 `main-window.png` 保留浅色应用截图，只适配外框与阴影。
 
 ## 技术文档
 
@@ -45,7 +54,7 @@ RFM 是站点里的独立产品介绍页，包含中英文首页和技术文档�
 - 章节页眉：正文列顶部直接是 `h1`，标题下紧跟一行元信息（`4,318 字　≈ 12 分钟　更新于 2026-12-31`，英文 `4,318 words　12 min read　Updated 2026-12-31`；每项前 14px 线性图标（文字 / 时钟 / 日历，`--rd-ink-4`），图标与文字间距 5px，项间距 18px，无分隔符；14.5px、文字 `--rd-ink-3`、数值与日期 `--rd-ink-2` 字重 500、`tabular-nums`，窄屏自动换行；正文列顶部留白 68px、≤1023 为 44px）。更新时间取 frontmatter 的 `updated`，字数与预计阅读时间由 `src/lib/rfm-docs-stats.ts` 在构建期从对应语言 MDX 原文统计（不计 frontmatter、围栏代码块、MDX 标签属性、标题锚点与链接 URL；中文汉字逐字 + 英文/数字词按 300 字/分钟，英文英文/数字词 + 夹带汉字按 200 词/分钟，向上取整最少 1 分钟）。
 - 章节页尾：正文结束后是 `.rfm-docs-pager` 的「上一章 / 下一章」两张卡片，各带方向标签与章节标题，顺序按 `copy.ts#docs.groups` 展平后的 8 章，首末章缺的一侧留空；≤639 改为单列堆叠。
 - 正文用 **Fumadocs** 内容层（`fumadocs-mdx` + `fumadocs-core`，没有装 fumadocs-ui）：
-  - `source.config.ts`：全局 MDX 选项——rehype-code 用 Catppuccin Latte（浅 / 深同一套，`defaultColor: 'light'` 把颜色写进行内样式，`icon: false`，`tokens: 'jsx'` 保留 HAST 行结构）；`remarkStructureOptions: false`；追加 rehype 插件 `rehypeWrapTables` 把宽表格包进 `.rfm-docs-table-scroll` 横向滚动容器，`rehypeCodeLineIndent` 把每行行首空白收进隐藏 span（复制仍保留缩进）并写入 `--rfm-line-indent` 缩进列数。
+  - `source.config.ts`：全局 MDX 选项——rehype-code 用 Catppuccin Latte（浅）/ Catppuccin Mocha（暗），`defaultColor: 'light'` 把浅色写进行内样式并同时产出 `--shiki-dark` 系列变量，`icon: false`，`tokens: 'jsx'` 保留 HAST 行结构；`remarkStructureOptions: false`；追加 rehype 插件 `rehypeWrapTables` 把宽表格包进 `.rfm-docs-table-scroll` 横向滚动容器，`rehypeCodeLineIndent` 把每行行首空白收进隐藏 span（复制仍保留缩进）并写入 `--rfm-line-indent` 缩进列数。
   - `src/lib/rfm-docs-source.ts`：`defineDocs` 宏（内容目录 `src/content/rfm/docs`，dot parser，中文默认语言、英文第二）+ `loader()`（`architecture` 映射到文档首页，其余映射到 `/<base>/<slug>/`）。
   - `next.config.mts`：用 `createMDX()` 包一层；fumadocs-mdx 是 ESM-only，所以配置文件用 `.mts`，要求 Node 22.18+。
   - `RfmDocsView`（服务端）：`rfmDocsSource.getPage([slug], locale)` 取页，`page.data.load()` 得到 `{ body: MDX, toc }`，服务端渲染 `<h1>{title}</h1>` 与 `<MDX components={{ RfmDocsDiagram, RfmDocsCallout, RfmDocsImpl }} />`，按当前语言注入图组件与实现细节块的文案。
@@ -108,7 +117,7 @@ RFM 是站点里的独立产品介绍页，包含中英文首页和技术文档�
 8 张图：`architecture`（整体架构）、`sequence`（一次连接的消息往返时序图）、`stack`（模块分层）、`threads`（通道拓扑）、`transfers`（状态图）、`recovery`（看守进程退出流程）、`ui`（窗口结构与弹层顺序）、`build`（发布与更新链路）。
 
 - 单一来源：结构定义在 `scripts/lib/rfm-diagrams/<name>.mjs`（中英文案成对写在一起），渲染器在 `scripts/lib/diagram-kit.mjs`，由 `scripts/rfm-diagrams.mjs`（`npm run diagrams [name …]`）输出 4 个文件：`public/rfm/docs/<name>.svg`（中文）、`<name>.en.svg`（英文）、`<name>.zh.drawio` / `<name>.en.drawio`（draw.io 可编辑源，由同一份结构生成）。改图只改结构定义再重新生成，不要手改输出文件；
-- SVG 的约定：根 `<svg>` 带 `viewBox`（统一宽 880，高随内容）、`aria-hidden="true"`、`focusable="false"`、`class="rfm-diagram"`；只用浅色配色，字体为站点字体栈；纯 SVG 元素（无 `foreignObject`、无 `id` / `marker`），箭头用显式多边形绘制，正文多处内联与灯箱副本都不会撞 id；
+- SVG 的约定：根 `<svg>` 带 `viewBox`（统一宽 880，高随内容）、`aria-hidden="true"`、`focusable="false"`、`class="rfm-diagram"`；颜色用带浅色 fallback 的 CSS 变量（`--rd-diag-*`，见「明暗主题」），字体为站点字体栈；纯 SVG 元素（无 `foreignObject`、无 `id` / `marker`），箭头用显式多边形绘制，正文多处内联与灯箱副本都不会撞 id；
 - 可读性：正文列 688px（宽屏出血到 728px），图按宽度缩放约 0.83；框内主文字 15.5–16px、说明 14.5px、连线标签 14.5px，保证正文里有效字号 ≥ 12px。每张图只回答一个核心问题，实现细节留在正文、表格与 `RfmDocsImpl`；去掉与正文重复的说明后再安排布局；
 - 改完图后跑 `npm run build` + `npm run preview` 验证；
 - `RfmDocsDiagram`（服务端）只接受 `^/rfm/docs/[a-z0-9.-]+\.svg$` 的本地路径，构建期读入内联进 HTML；读取失败退化为 `<img>`；
@@ -136,7 +145,7 @@ RFM 是站点里的独立产品介绍页，包含中英文首页和技术文档�
 | `RfmDocsCallout` | 提示块（圆角信息卡） |
 | `RfmDocsImpl` | 实现细节块（服务端渲染的 `<details open>`：摘要标签 + 等宽 `source`，浅灰弱化面板，点击摘要折叠） |
 | `RfmLightbox` | 通用灯箱外壳（截图与文档图共用） |
-| `RfmTopbar` | 两页共用的悬浮玻璃顶栏（`menu` 插槽放抽屉开关） |
+| `RfmTopbar` | 两页共用的悬浮玻璃顶栏（`menu` 插槽放抽屉开关；右侧放语言、GitHub、飘雪与 `RfmThemeToggle` 明暗切换） |
 | `RfmShell` / `RfmFeaturesShell` | 首页外壳（`rfm.css`）/ 文档页外壳（Tailwind + `.rfm-docs-footer`） |
 | `RfmScreenshot` | 首页截图 + 点击放大 |
 | `RfmVersionLine` / `RfmVersionBadge` | 最新版本号与安装包大小 |
@@ -152,12 +161,13 @@ RFM 是站点里的独立产品介绍页，包含中英文首页和技术文档�
 
 | 文件 | 负责 |
 |---|---|
-| `rfm-topbar.css` | 两页共用的悬浮玻璃顶栏 |
-| `rfm.css` | 首页布局、组件与 `.rfm-lightbox` 截图灯箱 |
-| `rfm-docs.css` | 文档三栏、markdown 排版（正文列 688px、正文 17px/1.75、段距 1.2em、导语 19px（`.rfm-docs-chapter-head + p`，窄屏 17px）、标题下元信息 `.rfm-docs-chapter-meta` 14.5px、h1 40px、h2 25px 带顶线与 28px 上内边距、h3 20px、h4 17px、行内代码浅底色、表格 15px 与圆角外框、代码 14.5px、提示块与实现细节块正文 15.5px）、提示块、实现细节块 `.rfm-docs-impl`、代码块标题栏与高亮行、代码行悬挂缩进（`.line` 按 `--rfm-line-indent` 计算 +4ch 缩进，隐藏 `.rfm-code-indent`）、章节页尾 `.rfm-docs-pager`（上一章 / 下一章）、图框与放大灯箱、页脚 `.rfm-docs-footer` |
-| `rfm-features.css` | Tailwind v4 + shadcn 令牌，供文档页外壳（`RfmFeaturesShell`）使用 |
+| `rfm-theme.css` | 根级 `color-scheme` 与 View Transitions 明暗过渡（两份 RFM root layout 引入） |
+| `rfm-topbar.css` | 两页共用的悬浮玻璃顶栏、主题按钮与暗色 `--rt-*` 令牌 |
+| `rfm.css` | 首页布局、组件、`.rfm-lightbox` 截图灯箱与暗色 `--rfm-*` 令牌 |
+| `rfm-docs.css` | 文档三栏、markdown 排版（正文列 688px、正文 17px/1.75、段距 1.2em、导语 19px（`.rfm-docs-chapter-head + p`，窄屏 17px）、标题下元信息 `.rfm-docs-chapter-meta` 14.5px、h1 40px、h2 25px 带顶线与 28px 上内边距、h3 20px、h4 17px、行内代码浅底色、表格 15px 与圆角外框、代码 14.5px、提示块与实现细节块正文 15.5px）、提示块、实现细节块 `.rfm-docs-impl`、代码块标题栏与高亮行、代码行悬挂缩进（`.line` 按 `--rfm-line-indent` 计算 +4ch 缩进，隐藏 `.rfm-code-indent`）、章节页尾 `.rfm-docs-pager`（上一章 / 下一章）、图框与放大灯箱、页脚 `.rfm-docs-footer`；含暗色 `--rd-*` 覆盖、Shiki 暗色切换与 `--rd-diag-*` 图表令牌 |
+| `rfm-features.css` | Tailwind v4 + shadcn 令牌，供文档页外壳（`RfmFeaturesShell`）使用；暗色覆盖 Tailwind 语义变量 |
 
-注意 `rfm-docs.css` 里的 `--rd-*` 变量定义在 `.rfm-docs-shell` 上；Portal 到 body 的浮层（`.rfm-docs-zoom`）拿不到它们，颜色要直接写。`rfm.css` 的 `.rfm-lightbox` 同理。
+注意文档页的 `--rd-*` 界面令牌定义在 `.rfm-docs-shell` 上，暗色覆盖写 `html.is-dark-mode .rfm-docs-shell`；Portal 到 body 的灯箱（`.rfm-docs-zoom`）拿不到 `.rfm-docs-shell` 上的变量，所以界面色仍直接写，但图表颜色令牌 `--rd-diag-*` 定义在 `:root` / `html.is-dark-mode`，灯箱里的 SVG 和画布底色会自动跟随主题。`rfm.css` 的 `.rfm-lightbox` 同理（界面色直接写；首页截图保留浅色原图）。
 
 ## 验证
 
@@ -166,7 +176,7 @@ npm run build
 npm run preview
 ```
 
-然后分别检查 `/rfm/`、`/rfm/en/`、`/rfm/features/`（设计）与各章节的 `/rfm/features/<slug>/`、`/rfm/en/features/<slug>/`：中英文切换、目录跳转（缓动滚动）与高亮、代码块复制、图点击放大与缩放、390px 窄屏下的章节抽屉；首页检查截图放大与版本号。改动视图组件后跑 `npm run lint`。
+然后分别检查 `/rfm/`、`/rfm/en/`、`/rfm/features/`（设计）与各章节的 `/rfm/features/<slug>/`、`/rfm/en/features/<slug>/`：中英文切换、目录跳转（缓动滚动）与高亮、代码块复制、图点击放大与缩放、390px 窄屏下的章节抽屉；首页检查截图放大与版本号。明暗主题需在浅 / 暗两套下各看一遍：顶栏切换按钮、刷新后主题保持且无闪白、暗色代码块高亮与 diff 行、文档图与灯箱、移动抽屉、390px / 360px 顶栏不溢出；并确认与主站共用 `theme` 偏好。改动视图组件后跑 `npm run lint`。
 
 ## 相关文件
 
@@ -174,7 +184,9 @@ npm run preview
 |---|---|
 | `src/lib/rfm-docs-source.ts` | Fumadocs 内容源（defineDocs 宏 + loader + i18n / url 映射；schema 校验 `title`、`updated`） |
 | `src/lib/rfm-docs-stats.ts` | 从 MDX 原文统计字数与预计阅读时间（构建期，供标题下元信息使用） |
-| `source.config.ts` | MDX 全局选项（代码高亮、表格滚动包裹、代码行缩进换算） |
+| `src/lib/theme.ts` | 明暗主题共享逻辑：`theme` 存储键、首屏恢复脚本 `THEME_PREPAINT_SCRIPT` 与 `toggleColorTheme`（主站 / RFM 共用） |
+| `src/views/rfm/RfmThemeToggle.tsx` | RFM 顶栏里的明暗切换按钮 |
+| `source.config.ts` | MDX 全局选项（Latte / Mocha 双主题代码高亮、表格滚动包裹、代码行缩进换算） |
 | `src/views/rfm/meta.ts` | 页面与章节的 metadata、canonical、hreflang |
 | `src/views/rfm/latestRelease.ts` | 运行期取最新 Release 与回退 / 缓存 |
 | `src/app/sitemap.ts` | 站点 sitemap（含 RFM 章节） |

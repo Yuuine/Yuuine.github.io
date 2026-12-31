@@ -1,4 +1,5 @@
 import SnowToggle from '@/components/SnowToggle';
+import RfmThemeToggle from './RfmThemeToggle';
 import { rfmCopy, type RfmLocale } from './copy';
 import { ArrowUpRightIcon, GitHubIcon } from './icons';
 import { RFM_CHANGELOG, RFM_REPO } from './links';
@@ -89,6 +90,7 @@ export default function RfmTopbar({
             className="rfm-topbar__ghost rfm-topbar__ghost--btn rfm-topbar__snow"
             label={c.nav.snowLabel}
           />
+          <RfmThemeToggle label={c.nav.themeLabel} />
         </div>
       </div>
     </header>

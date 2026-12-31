@@ -3,7 +3,9 @@
  *
  * 约定（见 docs/RFM.md「图」）：
  * - SVG 根元素带 viewBox、aria-hidden="true"、focusable="false"、class="rfm-diagram"；
- *   只用浅色配色，字体为站点字体栈；纯 SVG 元素（无 foreignObject），不依赖外部样式。
+ *   颜色输出带浅色 fallback 的 CSS 变量（--rd-diag-*，定义在 rfm-docs.css），
+ *   内联到文档后随 html.is-dark-mode 自动切换；draw.io 源仍写具体浅色值。
+ *   字体为站点字体栈；纯 SVG 元素（无 foreignObject），不依赖外部样式。
  * - 箭头用显式多边形绘制，不定义 marker / id，正文多处内联与灯箱副本都不会撞 id。
  * - 文字规格：{ zh, en } 或字符串；中英各生成一份文件，布局共用。
  */
@@ -26,6 +28,39 @@ export const KINDS = {
   container: { fill: '#fbfcfd', stroke: '#d5dae1', header: '#f4f6f9' },
   frame: { fill: '#f8f9fb', stroke: '#e1e6ec' },
 };
+
+const diagVar = (name, fallback) => `var(--rd-diag-${name}, ${fallback})`;
+
+const KIND_SVG = {
+  blue: { fill: diagVar('blue-fill', KINDS.blue.fill), stroke: diagVar('blue-stroke', KINDS.blue.stroke) },
+  purple: { fill: diagVar('purple-fill', KINDS.purple.fill), stroke: diagVar('purple-stroke', KINDS.purple.stroke) },
+  grey: { fill: diagVar('grey-fill', KINDS.grey.fill), stroke: diagVar('grey-stroke', KINDS.grey.stroke) },
+  red: { fill: diagVar('red-fill', KINDS.red.fill), stroke: diagVar('red-stroke', KINDS.red.stroke) },
+  plain: { fill: diagVar('plain-fill', KINDS.plain.fill), stroke: diagVar('plain-stroke', KINDS.plain.stroke) },
+  note: { fill: diagVar('note-fill', KINDS.note.fill), stroke: diagVar('note-stroke', KINDS.note.stroke) },
+  container: {
+    fill: diagVar('container-fill', KINDS.container.fill),
+    stroke: diagVar('container-stroke', KINDS.container.stroke),
+    header: diagVar('container-header', KINDS.container.header),
+  },
+  frame: { fill: diagVar('frame-fill', KINDS.frame.fill), stroke: diagVar('frame-stroke', KINDS.frame.stroke) },
+};
+
+const PAINT_VARS = new Map(
+  [
+    [INK, diagVar('ink', INK)],
+    [MUTED, diagVar('muted', MUTED)],
+    [EDGE, diagVar('edge', EDGE)],
+    [EDGE_LABEL, diagVar('edge-label', EDGE_LABEL)],
+    ['#c5ccd6', diagVar('lifeline', '#c5ccd6')],
+  ].map(([hex, value]) => [hex.toLowerCase(), value])
+);
+
+/** 把浅色 hex 换成带 fallback 的暗色主题变量；未登记的色值原样输出 */
+function svgPaint(color) {
+  if (!color) return color;
+  return PAINT_VARS.get(String(color).toLowerCase()) ?? color;
+}
 
 const esc = (s) =>
   String(s)
@@ -152,7 +187,7 @@ export function edgePoints(spec, nodes) {
 
 function renderNodeSvg(n, locale) {
   const out = [];
-  const kind = n.type === 'container' ? KINDS.container : n.type === 'frame' ? KINDS.frame : n.type === 'note' ? KINDS.note : KINDS[n.kind || 'blue'];
+  const kind = n.type === 'container' ? KIND_SVG.container : n.type === 'frame' ? KIND_SVG.frame : n.type === 'note' ? KIND_SVG.note : KIND_SVG[n.kind || 'blue'];
   const rx = n.rx ?? (n.type === 'container' ? 10 : 8);
   if (n.type === 'container') {
     const hh = n.headerH ?? 34;
@@ -166,12 +201,12 @@ function renderNodeSvg(n, locale) {
     out.push(`<line x1="${n.x}" y1="${n.y + hh}" x2="${n.x + n.w}" y2="${n.y + hh}" stroke="${kind.stroke}" stroke-width="1"/>`);
     const ts = n.titleSize ?? 15.5;
     out.push(
-      `<text x="${n.x + 12}" y="${n.y + hh / 2 + ts * 0.35}" font-size="${ts}" font-weight="600" fill="${INK}">${esc(L(n.title, locale))}</text>`
+      `<text x="${n.x + 12}" y="${n.y + hh / 2 + ts * 0.35}" font-size="${ts}" font-weight="600" fill="${svgPaint(INK)}">${esc(L(n.title, locale))}</text>`
     );
     if (n.headerNote) {
       const ns = n.noteSize ?? 14.5;
       out.push(
-        `<text x="${n.x + n.w - 12}" y="${n.y + hh / 2 + ns * 0.35}" font-size="${ns}" font-weight="400" fill="${MUTED}" text-anchor="end">${esc(L(n.headerNote, locale))}</text>`
+        `<text x="${n.x + n.w - 12}" y="${n.y + hh / 2 + ns * 0.35}" font-size="${ns}" font-weight="400" fill="${svgPaint(MUTED)}" text-anchor="end">${esc(L(n.headerNote, locale))}</text>`
       );
     }
     return out.join('');
@@ -186,7 +221,7 @@ function renderNodeSvg(n, locale) {
       const anchor = n.titleAlign === 'middle' ? 'middle' : 'start';
       const tx = n.titleAlign === 'middle' ? n.x + n.w / 2 : n.x + (n.titlePad ?? 12);
       out.push(
-        `<text x="${tx}" y="${n.y + (n.titleY ?? 24)}" font-size="${ts}" font-weight="${n.titleWeight ?? 600}" fill="${n.titleFill ?? INK}" text-anchor="${anchor}">${esc(L(n.title, locale))}</text>`
+        `<text x="${tx}" y="${n.y + (n.titleY ?? 24)}" font-size="${ts}" font-weight="${n.titleWeight ?? 600}" fill="${svgPaint(n.titleFill ?? INK)}" text-anchor="${anchor}">${esc(L(n.title, locale))}</text>`
       );
     }
     return out.join('');
@@ -200,12 +235,12 @@ function renderNodeSvg(n, locale) {
   const entries = [];
   if (n.title) {
     const ts = n.titleSize ?? 15.5;
-    entries.push({ lines: lines(n.title, locale), size: ts, bold: 600, fill: INK, lh: ts * 1.3 });
+    entries.push({ lines: lines(n.title, locale), size: ts, bold: 600, fill: svgPaint(INK), lh: ts * 1.3 });
   }
   if (n.sub) {
     const ss = n.subSize ?? 14.5;
     for (const ln of lines(n.sub, locale)) {
-      entries.push({ lines: [ln], size: ss, bold: 400, fill: n.subFill ?? MUTED, lh: ss * 1.32 });
+      entries.push({ lines: [ln], size: ss, bold: 400, fill: svgPaint(n.subFill ?? MUTED), lh: ss * 1.32 });
     }
   }
   if (n.type === 'note') {
@@ -245,7 +280,7 @@ function renderEdgeSvg(e, nodes, locale) {
         ? ' stroke-dasharray="1.5 4.5" stroke-linecap="round"'
         : '';
   const sw = e.strokeWidth ?? (e.style === 'dotted' ? 1.8 : 1.3);
-  const color = e.color ?? EDGE;
+  const color = svgPaint(e.color ?? EDGE);
   out.push(
     `<path d="${pathD(pts, e.radius ?? 8)}" fill="none" stroke="${color}" stroke-width="${sw}"${dash}/>`
   );
@@ -268,11 +303,11 @@ function renderEdgeSvg(e, nodes, locale) {
       if (e.lbg) {
         const rx = anchor === 'middle' ? lx - w / 2 : anchor === 'end' ? lx - w : lx;
         out.push(
-          `<rect x="${rx - 4}" y="${ly - size + 0.5}" width="${w + 8}" height="${size + 5}" rx="4" fill="#ffffff" opacity="0.96"/>`
+          `<rect x="${rx - 4}" y="${ly - size + 0.5}" width="${w + 8}" height="${size + 5}" rx="4" fill="${diagVar('label-bg', '#ffffff')}" opacity="0.96"/>`
         );
       }
       out.push(
-        `<text x="${lx}" y="${ly}" font-size="${size}" fill="${e.labelFill ?? EDGE_LABEL}" text-anchor="${anchor}">${esc(text)}</text>`
+        `<text x="${lx}" y="${ly}" font-size="${size}" fill="${svgPaint(e.labelFill ?? EDGE_LABEL)}" text-anchor="${anchor}">${esc(text)}</text>`
       );
     }
   }
@@ -288,10 +323,10 @@ function renderTextSvg(t, locale) {
   if (t.bg) {
     const w = estWidth(text, size, (t.weight ?? 400) >= 600);
     const rx = anchor === 'middle' ? t.x - w / 2 : anchor === 'end' ? t.x - w : t.x;
-    out.push(`<rect x="${rx - 4}" y="${t.y - size + 0.5}" width="${w + 8}" height="${size + 5}" rx="4" fill="#ffffff" opacity="0.96"/>`);
+    out.push(`<rect x="${rx - 4}" y="${t.y - size + 0.5}" width="${w + 8}" height="${size + 5}" rx="4" fill="${diagVar('label-bg', '#ffffff')}" opacity="0.96"/>`);
   }
   out.push(
-    `<text x="${t.x}" y="${t.y}" font-size="${size}" font-weight="${t.weight ?? 400}" fill="${t.fill ?? INK}" text-anchor="${anchor}">${esc(text)}</text>`
+    `<text x="${t.x}" y="${t.y}" font-size="${size}" font-weight="${t.weight ?? 400}" fill="${svgPaint(t.fill ?? INK)}" text-anchor="${anchor}">${esc(text)}</text>`
   );
   return out.join('');
 }
@@ -302,7 +337,7 @@ export function renderSvg(spec, locale) {
   parts.push(
     `<svg xmlns="http://www.w3.org/2000/svg" class="rfm-diagram" viewBox="0 0 ${spec.width} ${spec.height}" width="${spec.width}" height="${spec.height}" aria-hidden="true" focusable="false" font-family="${FONT}">`
   );
-  parts.push(`<rect x="0" y="0" width="${spec.width}" height="${spec.height}" fill="#ffffff"/>`);
+  parts.push(`<rect x="0" y="0" width="${spec.width}" height="${spec.height}" fill="${diagVar('bg', '#ffffff')}"/>`);
   // 背景层：容器 / 框架
   for (const n of spec.nodes) {
     if (n.type === 'container' || n.type === 'frame') parts.push(renderNodeSvg(n, locale));
@@ -312,7 +347,7 @@ export function renderSvg(spec, locale) {
     if (e.bareLine) {
       const pts = edgePoints(e, nodes);
       const dash = e.style === 'dashed' ? ' stroke-dasharray="7 5"' : e.style === 'dotted' ? ' stroke-dasharray="1.5 4.5"' : '';
-      parts.push(`<line x1="${pts[0][0]}" y1="${pts[0][1]}" x2="${pts[1][0]}" y2="${pts[1][1]}" stroke="${e.color ?? '#c5ccd6'}" stroke-width="${e.strokeWidth ?? 1.2}"${dash}/>`);
+      parts.push(`<line x1="${pts[0][0]}" y1="${pts[0][1]}" x2="${pts[1][0]}" y2="${pts[1][1]}" stroke="${svgPaint(e.color ?? '#c5ccd6')}" stroke-width="${e.strokeWidth ?? 1.2}"${dash}/>`);
     }
   }
   for (const n of spec.nodes) {

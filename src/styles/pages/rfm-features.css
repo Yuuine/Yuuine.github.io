@@ -70,6 +70,30 @@
   --brand-soft: #e8f1fb;
 }
 
+/* 暗色模式：Tailwind 语义变量（页脚、跳转链接等）跟随 RFM 微站冷灰 + 蓝强调 */
+html.is-dark-mode {
+  --background: #0e1014;
+  --foreground: #e8ecf2;
+  --card: #16191f;
+  --card-foreground: #e8ecf2;
+  --popover: #16191f;
+  --popover-foreground: #e8ecf2;
+  --primary: #e8ecf2;
+  --primary-foreground: #12151b;
+  --secondary: #1b1f27;
+  --secondary-foreground: #c3cad6;
+  --muted: #1b1f27;
+  --muted-foreground: #8b95a5;
+  --accent: #20252e;
+  --accent-foreground: #e8ecf2;
+  --destructive: #f87171;
+  --border: #252a33;
+  --input: #333a46;
+  --ring: #6ea8ff;
+  --brand: #6ea8ff;
+  --brand-soft: #17263d;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
@@ -94,5 +118,10 @@
   ::selection {
     background: #cfe3f7;
     color: #141414;
+  }
+
+  html.is-dark-mode ::selection {
+    background: #294a78;
+    color: #e9edf4;
   }
 }
